@@ -1,0 +1,13 @@
+.idea/
+.DS_Store
+
+# logos-client
+node_modules/
+dist/
+.tanstack/
+
+# logos-server
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

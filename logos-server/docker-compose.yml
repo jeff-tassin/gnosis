@@ -1,0 +1,44 @@
+# Throwaway Postgres for running the test suite, separate from the dev
+# database on 5432. Mirrors the service in .github/workflows/server-ci.yml.
+#
+#   docker compose up -d --wait        # start; schema + seed data load on boot
+#   PYTHONPATH=src uv run pytest       # conftest.py sets LOGOS_DB_PORT=2347
+#   docker compose down                # stop and discard all data
+#
+# The data directory is a tmpfs, so every `up` after a `down` starts from a
+# fresh database built from scripts/db_schema.sql and scripts/seeders.sql.
+name: logos-test
+
+services:
+  test-db:
+    image: postgres:16
+    environment:
+      # The server connects as postgres:pass@<host>/logos (src/db/connection_manager.py).
+      POSTGRES_PASSWORD: pass
+      POSTGRES_DB: logos
+    ports:
+      # Host port 2347 so it never collides with the dev Postgres on 5432;
+      # LOGOS_DB_PORT=2347 (set by conftest.py under pytest) points the server at it.
+      - "2347:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    configs:
+      # db_schema.sql assumes the logos schema already exists.
+      - source: create_schema
+        target: /docker-entrypoint-initdb.d/00_create_schema.sql
+    volumes:
+      # Init scripts run once, in filename order, when the data dir is empty.
+      - ./scripts/db_schema.sql:/docker-entrypoint-initdb.d/10_db_schema.sql:ro
+      - ./scripts/seeders.sql:/docker-entrypoint-initdb.d/20_seeders.sql:ro
+    healthcheck:
+      # -h localhost: the init phase listens on the unix socket only, so a TCP
+      # check stays unhealthy until the schema and seed data have loaded.
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres -d logos"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+configs:
+  create_schema:
+    content: |
+      CREATE SCHEMA logos;

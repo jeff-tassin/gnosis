@@ -1,0 +1,88 @@
+name: Server CI
+
+on:
+  pull_request:
+    paths:
+      - "logos-server/**"
+      - ".github/workflows/server-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "logos-server/**"
+      - ".github/workflows/server-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: logos-server
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Ruff
+        run: uv run ruff check . && uv run ruff format --check .
+
+      - name: basedpyright
+        run: uv run basedpyright
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      # The server connects as postgres:pass@localhost/logos
+      # (src/db/connection_manager.py), so the service mirrors that. It is
+      # published on host port 2347, not 5432, so a local run (act) doesn't
+      # collide with a dev Postgres; conftest.py defaults LOGOS_DB_PORT to
+      # 2347 under pytest, which points the server at it. Keep in sync with
+      # logos-server/docker-compose.yml.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pass
+          POSTGRES_DB: logos
+        ports:
+          - 2347:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Load schema and seed data
+        env:
+          PGPASSWORD: pass
+        run: |
+          psql="psql -h localhost -p 2347 -U postgres -d logos -v ON_ERROR_STOP=1 -q"
+          # db_schema.sql assumes the logos schema already exists.
+          $psql -c "CREATE SCHEMA logos"
+          $psql -f scripts/db_schema.sql
+          $psql -f scripts/seeders.sql
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Pytest
+        env:
+          PYTHONPATH: src
+        run: uv run pytest

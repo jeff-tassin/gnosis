@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "logos-server",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd logos-server && PYTHONPATH=src uv run python src/main.py"],
+      "port": 7078
+    },
+    {
+      "name": "logos-client",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd logos-client && yarn dev"],
+      "port": 4003
+    }
+  ]
+}
