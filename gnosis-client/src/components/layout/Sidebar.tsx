@@ -46,7 +46,8 @@ export function Sidebar({ me }: SidebarProps) {
   return (
     <aside className="flex h-full w-72 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
       <div className="flex items-center gap-1 px-3 pt-3">
-        <span className="flex-1 text-lg font-semibold tracking-tight">
+        <span className="flex flex-1 items-center gap-2 text-lg font-semibold tracking-tight">
+          <img src="/static/favicon.svg" alt="" className="size-6" />
           Gnosis
         </span>
         <Button

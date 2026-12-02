@@ -6,6 +6,7 @@ import { CreateNoteDialog } from './CreateNoteDialog'
 export function NoNoteSelected() {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 p-8 text-center">
+      <img src="/static/favicon.svg" alt="" className="size-16" />
       <p className="text-lg text-muted-foreground">No note is open</p>
       <div className="flex gap-2">
         <CreateNoteDialog>
