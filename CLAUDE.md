@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Status
 
-Logos is a personal knowledge manager modeled on [Obsidian](https://obsidian.md): markdown notes that link to each other with `[[wikilinks]]`, organized into projects, tagged with `#tags`, stored in PostgreSQL. It lives in two sibling projects — `logos-client/` and `logos-server/` (each with its own `CLAUDE.md`). The architecture, tech stack, and conventions are copied from the BJJ app at `/Users/jefftassin/dev/bjj-app`. Ports: client dev server 4003, server 7078, test database 2347.
+Gnosis is a personal knowledge manager modeled on [Obsidian](https://obsidian.md): markdown notes that link to each other with `[[wikilinks]]`, organized into projects, tagged with `#tags`, stored in PostgreSQL. It lives in two sibling projects — `gnosis-client/` and `gnosis-server/` (each with its own `CLAUDE.md`). The architecture, tech stack, and conventions are copied from the BJJ app at `/Users/jefftassin/dev/bjj-app`. Ports: client dev server 4003, server 7078, test database 2347.
 
 ## Product Rules
 
@@ -27,46 +27,46 @@ Two sibling projects communicating over REST/JSON:
 
 ## Commands
 
-Client (from `logos-client/`):
+Client (from `gnosis-client/`):
 - `yarn dev` — Vite dev server with HMR on port 4003
 - `yarn build` — `vite build && tsc` (type-check is the lint gate; no separate linter)
 - `yarn test` / `yarn test path/to/file` — Vitest
 
-Server (from `logos-server/`; `PYTHONPATH=src` is required):
+Server (from `gnosis-server/`; `PYTHONPATH=src` is required):
 - `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078
 - `docker compose up -d --wait && PYTHONPATH=src uv run pytest` — integration tests against the throwaway test database
 - `uv run ruff check . && uv run ruff format --check . && uv run basedpyright` — static checks
 
 ## Database
 
-PostgreSQL on `localhost:5432` (dev credentials `postgres`/`pass`), database `logos`. All tables live in a dedicated **`logos` schema** — every SQLAlchemy model sets `__table_args__ = {"schema": "logos"}`.
+PostgreSQL on `localhost:5432` (dev credentials `postgres`/`pass`), database `gnosis`. All tables live in a dedicated **`gnosis` schema** — every SQLAlchemy model sets `__table_args__ = {"schema": "gnosis"}`.
 
-Tables: `logos.users`, `logos.sessions`, `logos.projects`, `logos.notes`, `logos.tags`, `logos.note_tags`.
+Tables: `gnosis.users`, `gnosis.sessions`, `gnosis.projects`, `gnosis.notes`, `gnosis.tags`, `gnosis.note_tags`.
 
 Conventions:
-- No migration tool. Schema is a hand-maintained DDL file (`logos-server/scripts/db_schema.sql`) plus `scripts/seeders.sql`. A model change comes with a matching DDL change.
-- Every table: `created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL`, nullable `updated_at TIMESTAMPTZ` maintained by a per-table `BEFORE UPDATE` trigger calling `logos.update_updated_at()`. SQLAlchemy `created_at` uses `server_default=func.now()`.
+- No migration tool. Schema is a hand-maintained DDL file (`gnosis-server/scripts/db_schema.sql`) plus `scripts/seeders.sql`. A model change comes with a matching DDL change.
+- Every table: `created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL`, nullable `updated_at TIMESTAMPTZ` maintained by a per-table `BEFORE UPDATE` trigger calling `gnosis.update_updated_at()`. SQLAlchemy `created_at` uses `server_default=func.now()`.
 - Case-insensitive uniqueness (usernames, project names, note titles, tags) is enforced by functional unique indexes on `LOWER(...)`; routes map the violation to a 409 by index name.
-- Model class names: singular table name + `Model` (`note_tags` → `NoteTagModel`), all models in `src/models/logos_model.py`. Use `select()`, never `session.query()`. Session parameters are always named `session`.
+- Model class names: singular table name + `Model` (`note_tags` → `NoteTagModel`), all models in `src/models/gnosis_model.py`. Use `select()`, never `session.query()`. Session parameters are always named `session`.
 
 ## Architecture Patterns
 
-**Server** (`logos-server/src/`):
-- `main.py` — FastAPI app; all routers mounted under `/api`; serves the built client SPA from `../logos-client/dist` with an `index.html` catch-all for client-side routes.
+**Server** (`gnosis-server/src/`):
+- `main.py` — FastAPI app; all routers mounted under `/api`; serves the built client SPA from `../gnosis-client/dist` with an `index.html` catch-all for client-side routes.
 - `routes/` — one module per resource; `routes/api_schemas.py` holds all Pydantic models using the `XBase` / `XCreate` / `XUpdate` / `XResponse` pattern with `ConfigDict(from_attributes=True)`.
 - Service layer: static-method classes named `XService` (`notes/NoteService.py` — tag parsing and the note → tag sync).
 - `db/connection_manager.py` — singleton engine/sessionmaker exposing a FastAPI `Depends` session generator and a context-manager variant.
-- **Auth**: httponly `logos_session` cookie holding a random token; `logos.sessions` stores its SHA-256 digest. `get_current_user` is injected via the `CurrentUser` annotated alias. Ownership is enforced with `get_owned()`, which returns 404 (never 403) for both missing and other users' rows. There is no sign-up page — users are created with `src/create_user.py`.
+- **Auth**: httponly `gnosis_session` cookie holding a random token; `gnosis.sessions` stores its SHA-256 digest. `get_current_user` is injected via the `CurrentUser` annotated alias. Ownership is enforced with `get_owned()`, which returns 404 (never 403) for both missing and other users' rows. There is no sign-up page — users are created with `src/create_user.py`.
 
-**Client** (`logos-client/src/`):
+**Client** (`gnosis-client/src/`):
 - `routes/` — thin file-based route files that mount feature components; `__root.tsx` gates the app behind login and renders the `AppShell` (sidebar + viewer). `routeTree.gen.ts` is generated, never hand-edited.
 - `components/<feature>/` — `layout/` (shell, sidebar), `note/` (viewer, editor, markdown renderer, quick switcher, dialogs), `project/`, `tag/`, `auth/`. `components/ui/` holds shadcn primitives.
 - `hooks/` — one TanStack Query module per resource containing the resource's TS interfaces (mirrors of `api_schemas.py`, noted with a comment) and query/mutation hooks that invalidate queries in `onSuccess`. Requests go through `lib/api.ts`.
 - `lib/uiState.ts` — client-only view state (selected project, sort order, view mode, tag filter), persisted to localStorage.
-- Pure logic lives in plain modules with colocated Vitest tests (`noteFilters.ts`, `quickSwitcherMatch.ts`, `remarkLogosLinks.ts`).
+- Pure logic lives in plain modules with colocated Vitest tests (`noteFilters.ts`, `quickSwitcherMatch.ts`, `remarkGnosisLinks.ts`).
 - Dev proxy: Vite proxies `/api` → the server, **stripping the `/api` prefix**; in production the server serves the SPA directly.
 
 ## Keep in Sync
 
-- The tag syntax is implemented twice: `NoteService._TAG_PATTERN` (server, decides what is stored) and `TOKEN_RE` in `remarkLogosLinks.ts` (client, decides what is rendered as a tag).
-- `logos-server/docker-compose.yml` and the Postgres service in `.github/workflows/server-ci.yml`.
+- The tag syntax is implemented twice: `NoteService._TAG_PATTERN` (server, decides what is stored) and `TOKEN_RE` in `remarkGnosisLinks.ts` (client, decides what is rendered as a tag).
+- `gnosis-server/docker-compose.yml` and the Postgres service in `.github/workflows/server-ci.yml`.
