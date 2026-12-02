@@ -11,7 +11,7 @@ Gnosis is a personal knowledge manager modeled on [Obsidian](https://obsidian.md
 - **Notes** are markdown. Supported: headings, paragraphs, emphasis, unordered lists, links, and fenced code blocks with syntax highlighting. **No images or attachments yet** (image syntax renders nothing).
 - **Titles** identify notes and are unique per user, case-insensitively, across all of the user's projects (`idx_notes_user_lower_title`). Titles may not contain `[`, `]`, `|`, or line breaks.
 - **Wikilinks**: `[[Title]]` or `[[Title|alias]]`, resolved case-insensitively by title. Following an unresolved link creates the note (in the linking note's project).
-- **Projects** group notes; every note belongs to exactly one. The sidebar shows one project or "All projects". A project that still has notes cannot be deleted.
+- **Projects** group notes; every note belongs to exactly one. The sidebar always shows one project (its dropdown sets it); opening a note switches the sidebar to that note's project. A project that still has notes cannot be deleted.
 - **Ownership**: notes, projects, and tags belong to the user who created them. No user can see or learn of another user's data — every query is scoped by `user_id`, and cross-user access answers 404.
 - **Tags** follow Obsidian's rules: `#tag` at the start of the text or after whitespace; letters, digits, `_`, `-`, with `/` for nesting (`#inbox/to-read`); at least one non-numeric character; case-insensitive; ignored inside code. They are derived from note text on every save — there is no separate tag editing. Filtering by `inbox` also matches `inbox/to-read`.
 - **Quick switcher** (Ctrl/Cmd+O): find a note by title across all projects (fuzzy), search by tag with a leading `#`, or create a note from the typed title.

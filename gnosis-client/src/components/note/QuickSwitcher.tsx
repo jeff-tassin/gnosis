@@ -41,7 +41,7 @@ function QuickSwitcherPanel() {
   )
 
   // As in Obsidian, a title no note has yet can be created on the spot — in
-  // the sidebar's project, or the first one under "All projects".
+  // the sidebar's project (or the first one, before that is known).
   const newTitle = query.trim()
   const newProjectId = selectedProjectId ?? projects?.[0]?.id ?? null
   const canCreate =

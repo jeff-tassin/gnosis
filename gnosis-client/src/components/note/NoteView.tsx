@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { BookOpen, Pencil, Trash2 } from 'lucide-react'
-import { ProjectSelect } from '@/components/project/ProjectSelect'
 import { Button } from '@/components/ui/button'
 import {
   noteKeys,
@@ -34,7 +33,7 @@ interface NoteViewProps {
 }
 
 // The note viewer. Edit mode shows the markdown text in an editor; live mode
-// shows it rendered. The title and project are edited in the header. Text
+// shows it rendered. The title is edited in the header. Text
 // changes are saved automatically shortly after typing stops, and when
 // leaving the note.
 export function NoteView({ note }: NoteViewProps) {
@@ -75,7 +74,7 @@ export function NoteView({ note }: NoteViewProps) {
           if (textOnly) {
             setFailedText(data.note)
           } else {
-            // A rejected rename or move: put the header back. The text (sent
+            // A rejected rename: put the header back. The text (sent
             // along with it) is still unsaved and autosaves on its own.
             setTitle(note.title)
           }
@@ -123,11 +122,12 @@ export function NoteView({ note }: NoteViewProps) {
     recordView(note.id)
   }, [recordView, note.id])
 
-  // Following a link or the quick switcher into another project brings the
-  // sidebar along, so the open note is always in the list. Runs when the
-  // note (or its project) changes, not when the sidebar's project does.
+  // The sidebar shows the open note's project: opening a note (from a link
+  // or the quick switcher) switches it there, so the note is always in the
+  // list. Runs when the note (or its project) changes, not when the
+  // sidebar's project does.
   useEffect(() => {
-    if (selectedProjectId !== null && selectedProjectId !== note.project_id) {
+    if (selectedProjectId !== note.project_id) {
       setUiState({ projectId: note.project_id })
     }
   }, [note.id, note.project_id])
@@ -192,15 +192,6 @@ export function NoteView({ note }: NoteViewProps) {
         >
           {status}
         </span>
-        <ProjectSelect
-          size="sm"
-          value={note.project_id}
-          onChange={(projectId) => {
-            if (projectId !== note.project_id) save({ project_id: projectId })
-          }}
-          aria-label="Note project"
-          className="max-w-44"
-        />
         <div
           className="flex rounded-md bg-muted p-0.5"
           role="group"

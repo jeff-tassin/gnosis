@@ -9,7 +9,8 @@ export type NoteMode = 'edit' | 'live'
 export type SidebarTab = 'notes' | 'tags'
 
 export interface UiState {
-  // The selected project, or null for "All projects".
+  // The project shown in the sidebar; null only until the projects load
+  // (or when the user has none).
   projectId: number | null
   sort: NoteSort
   mode: NoteMode

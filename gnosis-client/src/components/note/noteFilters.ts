@@ -13,7 +13,7 @@ export function tagMatches(noteTag: string, filter: string): boolean {
 }
 
 export interface NoteFilter {
-  // null = all projects
+  // null = any project
   projectId: number | null
   // null = any tags (or none)
   tag: string | null
