@@ -90,7 +90,7 @@ export function Sidebar({ me }: SidebarProps) {
             aria-selected={sidebarTab === tab.id}
             className={cn(
               '-mb-px border-b-2 border-transparent px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground',
-              sidebarTab === tab.id && 'border-violet-400 text-foreground',
+              sidebarTab === tab.id && 'border-green-400 text-foreground',
             )}
             onClick={() => setUiState({ sidebarTab: tab.id })}
           >

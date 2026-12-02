@@ -44,8 +44,8 @@ export function NoteMarkdown({ text, projectId, className }: NoteMarkdownProps) 
                   href={href}
                   title={exists ? title : `Create "${title}"`}
                   className={cn(
-                    'cursor-pointer font-normal text-violet-400 no-underline hover:underline',
-                    !exists && 'text-violet-400/60',
+                    'cursor-pointer font-normal text-green-400 no-underline hover:underline',
+                    !exists && 'text-green-400/60',
                   )}
                   onClick={(e) => {
                     e.preventDefault()
@@ -62,7 +62,7 @@ export function NoteMarkdown({ text, projectId, className }: NoteMarkdownProps) 
                 <a
                   href={href}
                   title={`Show notes tagged #${tag}`}
-                  className="cursor-pointer rounded-full bg-violet-500/20 px-2 py-0.5 text-[0.875em] font-normal text-violet-200 no-underline hover:bg-violet-500/30"
+                  className="cursor-pointer rounded-full bg-green-500/20 px-2 py-0.5 text-[0.875em] font-normal text-green-200 no-underline hover:bg-green-500/30"
                   onClick={(e) => {
                     e.preventDefault()
                     setUiState({ tag, sidebarTab: 'notes' })
