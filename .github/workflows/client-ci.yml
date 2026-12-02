@@ -3,12 +3,12 @@ name: Client CI
 on:
   pull_request:
     paths:
-      - "logos-client/**"
+      - "gnosis-client/**"
       - ".github/workflows/client-ci.yml"
   push:
     branches: [main]
     paths:
-      - "logos-client/**"
+      - "gnosis-client/**"
       - ".github/workflows/client-ci.yml"
 
 permissions:
@@ -20,7 +20,7 @@ concurrency:
 
 defaults:
   run:
-    working-directory: logos-client
+    working-directory: gnosis-client
 
 jobs:
   build-and-test:
@@ -32,7 +32,7 @@ jobs:
         with:
           node-version: 24
           cache: yarn
-          cache-dependency-path: logos-client/yarn.lock
+          cache-dependency-path: gnosis-client/yarn.lock
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile

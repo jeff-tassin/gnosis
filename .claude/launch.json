@@ -2,15 +2,15 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "logos-server",
+      "name": "gnosis-server",
       "runtimeExecutable": "sh",
-      "runtimeArgs": ["-c", "cd logos-server && PYTHONPATH=src uv run python src/main.py"],
+      "runtimeArgs": ["-c", "cd gnosis-server && PYTHONPATH=src uv run python src/main.py"],
       "port": 7078
     },
     {
-      "name": "logos-client",
+      "name": "gnosis-client",
       "runtimeExecutable": "sh",
-      "runtimeArgs": ["-c", "cd logos-client && yarn dev"],
+      "runtimeArgs": ["-c", "cd gnosis-client && yarn dev"],
       "port": 4003
     }
   ]

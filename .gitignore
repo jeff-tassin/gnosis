@@ -1,12 +1,12 @@
 .idea/
 .DS_Store
 
-# logos-client
+# gnosis-client
 node_modules/
 dist/
 .tanstack/
 
-# logos-server
+# gnosis-server
 .venv/
 __pycache__/
 .pytest_cache/
