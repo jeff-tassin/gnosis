@@ -25,22 +25,21 @@ interface SidebarProps {
   me: MeResponse
 }
 
-// Left sidebar: project picker, then the notes of that project (or the tags
-// used in it), with the account at the bottom.
+// Left sidebar: the current project's picker, then the notes of that project
+// (or the tags used in it), with the account at the bottom.
 export function Sidebar({ me }: SidebarProps) {
   const { projectId, sidebarTab } = useUiState()
   const { data: projects } = useProjectList()
   const logout = useLogout()
 
-  // The remembered project may be gone (deleted, or left over from another
-  // account on this browser): fall back to "All projects".
+  // The sidebar always shows one project. With none chosen yet, or when the
+  // remembered one is gone (deleted, or left over from another account on
+  // this browser), fall back to the first project.
   useEffect(() => {
-    if (
-      projectId !== null &&
-      projects &&
-      !projects.some((project) => project.id === projectId)
-    ) {
-      setUiState({ projectId: null })
+    if (!projects) return
+    if (!projects.some((project) => project.id === projectId)) {
+      const fallback = projects[0]?.id ?? null
+      if (fallback !== projectId) setUiState({ projectId: fallback })
     }
   }, [projectId, projects])
 
@@ -75,7 +74,7 @@ export function Sidebar({ me }: SidebarProps) {
         <ProjectSelect
           value={projectId}
           onChange={(id) => setUiState({ projectId: id })}
-          includeAll
+          aria-label="Current project"
           className="min-w-0 flex-1"
         />
         <ManageProjectsDialog />
