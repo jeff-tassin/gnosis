@@ -126,7 +126,7 @@ function QuickSwitcherPanel() {
           >
             <span className="min-w-0 flex-1 truncate">{note.title}</span>
             {note.tags.length > 0 && (
-              <span className="max-w-40 shrink-0 truncate text-xs text-violet-300">
+              <span className="max-w-40 shrink-0 truncate text-xs text-green-300">
                 {note.tags.map((tag) => `#${tag}`).join(' ')}
               </span>
             )}

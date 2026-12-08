@@ -54,7 +54,7 @@ export function TagList() {
                 )}
                 onClick={() => setUiState({ tag: tag.tag, sidebarTab: 'notes' })}
               >
-                <span className="min-w-0 flex-1 truncate text-violet-300">
+                <span className="min-w-0 flex-1 truncate text-green-300">
                   #{tag.tag}
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground">

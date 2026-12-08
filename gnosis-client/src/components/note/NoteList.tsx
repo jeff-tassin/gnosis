@@ -52,7 +52,7 @@ export function NoteList() {
           <button
             type="button"
             title="Clear tag filter"
-            className="inline-flex max-w-full items-center gap-1 rounded-full bg-violet-500/20 px-2 py-0.5 text-xs text-violet-200 hover:bg-violet-500/30"
+            className="inline-flex max-w-full items-center gap-1 rounded-full bg-green-500/20 px-2 py-0.5 text-xs text-green-200 hover:bg-green-500/30"
             onClick={() => setUiState({ tag: null })}
           >
             <span className="truncate">#{tag}</span>
