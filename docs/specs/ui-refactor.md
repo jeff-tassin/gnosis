@@ -1,10 +1,16 @@
-# UI Redesign — Requirements Plan
+# UI Refactor — Spec
 
-Status: **draft**. Started 2026-12-08. This plan covers the Figma file
-[Gnosis Nav Bar](https://www.figma.com/design/nn5ZCzag6WjRmFPXzE6NkF/Gnosis-Nav-Bar).
-That file has two pages, *Nav Bar Page* (`0:1`) and *Side Pane* (`12:2810`).
-Section 1 covers the nav bar (frame `Nav Bar`, node `4:2200`). The other changes
-will be added as later sections.
+> **Planned behavior, not current behavior.** See [docs/README.md](../README.md).
+
+Status: draft · Epic: *not created yet* · PR: jeff-tassin/gnosis#6 ·
+Figma: [Gnosis Nav Bar](https://www.figma.com/design/nn5ZCzag6WjRmFPXzE6NkF/Gnosis-Nav-Bar)
+
+Started 2026-12-08. The Figma file has two pages, *Nav Bar Page* (`0:1`) and
+*Side Pane* (`12:2810`). Section 1 covers the nav bar (frame `Nav Bar`, node
+`4:2200`). Section 2 will cover the side pane.
+
+This spec holds requirements and decisions only. The work is tracked in beads
+under the epic named above.
 
 ---
 
@@ -89,6 +95,9 @@ The design is dark, matching the app's `class="dark"` default, and uses shadcn
 
 ### 1.5 Open questions
 
+Each question becomes a `decision` bead. When one is answered, replace the
+question here with the decision and its reason.
+
 - **Q1 — TODO button.** What should it do? There is no TODO feature in the
   product rules or the data model. Possible meanings: notes carrying a `#todo`
   tag (a tag filter, no backend changes), a task list collected from `- [ ]`
@@ -111,19 +120,27 @@ The design is dark, matching the app's `class="dark"` default, and uses shadcn
   below ~900px: collapse the button labels to icons, or move items into the
   user menu?
 
-### 1.6 Implementation outline (once the open questions are answered)
+### 1.6 Implementation constraints
 
-1. Add the shadcn `dropdown-menu` primitive, and the `xs` button size if it is
-   missing.
-2. Build `NavBar.tsx`. Move the project picker and its fallback effect, the
-   quick switcher and new-note triggers, and the account controls out of
-   `Sidebar.tsx`. Move the shortcut label (`SWITCHER_SHORTCUT`) along with them.
-3. Restructure `AppShell.tsx` into a column layout.
-4. Logo asset and wordmark (per Q4), and the theme tokens (per Q5).
-5. TODO button (per Q1).
-6. Verify in the browser: switching projects, opening a note in another
-   project, Find Note and Ctrl/Cmd+O, New Note, Manage Projects, Log out, and
-   dark mode. Run `yarn build`, which is the type-check gate.
+The task breakdown lives in beads. These constraints apply whichever way the
+work is split:
+
+- The project fallback effect in `Sidebar.tsx` (pick the first project when the
+  remembered one is gone) must move with the picker. If it doesn't, a fresh
+  login shows no project.
+- `SWITCHER_SHORTCUT` moves from `Sidebar.tsx` to wherever Find Note is
+  rendered.
+- The nav bar needs the shadcn `dropdown-menu` primitive, which isn't installed,
+  and a button `xs` size if `button.tsx` doesn't have one.
+
+### 1.7 Done when
+
+- Every NB requirement is met.
+- These work in the browser: switching projects, opening a note in another
+  project, Find Note and Ctrl/Cmd+O, New Note, Manage Projects, Log out, and
+  dark mode.
+- `yarn build` passes.
+- The root `CLAUDE.md` describes the nav bar as current behavior.
 
 ---
 

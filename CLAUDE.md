@@ -71,6 +71,11 @@ Conventions:
 - The tag syntax is implemented twice: `NoteService._TAG_PATTERN` (server, decides what is stored) and `TOKEN_RE` in `remarkGnosisLinks.ts` (client, decides what is rendered as a tag).
 - `gnosis-server/docker-compose.yml` and the Postgres service in `.github/workflows/server-ci.yml`.
 
+## Docs vs. Specs
+
+- **Files in `docs/specs/` describe planned behavior, not current behavior.** Never treat them as a description of the app. Current behavior is documented in the CLAUDE.md files and `docs/design/`.
+- A PR that changes behavior updates the current docs in the same PR. The last PR of an epic deletes its spec. See `docs/README.md`.
+
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:1105d646 -->
 ## Beads Issue Tracker
