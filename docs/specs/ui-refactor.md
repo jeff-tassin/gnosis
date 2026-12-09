@@ -2,7 +2,7 @@
 
 > **Planned behavior, not current behavior.** See [docs/README.md](../README.md).
 
-Status: in progress · Epic: `gnosis-458` (Nav bar: `gnosis-458.1`, Side pane: `gnosis-458.2`) · PR: jeff-tassin/gnosis#7 ·
+Status: in progress · Epic: `gnosis-458` (Nav bar: `gnosis-458.1`, Side pane: `gnosis-458.2`) · PRs: jeff-tassin/gnosis#7 (merged), jeff-tassin/gnosis#9 ·
 Figma: [Gnosis Nav Bar](https://www.figma.com/design/nn5ZCzag6WjRmFPXzE6NkF/Gnosis-Nav-Bar)
 
 Started 2026-12-08. The Figma file has two pages, *Nav Bar Page* (`0:1`) and
