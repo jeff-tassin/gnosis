@@ -28,7 +28,7 @@ export function AppShell({ me, children }: AppShellProps) {
 
   return (
     <div className="flex h-full flex-col">
-      <NavBar />
+      <NavBar me={me} />
       <div className="flex min-h-0 flex-1">
         <Sidebar me={me} />
         <main className="h-full min-w-0 flex-1">{children}</main>

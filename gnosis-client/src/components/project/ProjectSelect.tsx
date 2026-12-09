@@ -30,7 +30,7 @@ export function ProjectSelect(props: ProjectSelectProps) {
         className={props.className}
         aria-label={props['aria-label'] ?? 'Project'}
       >
-        <SelectValue placeholder="Select a project" />
+        <SelectValue placeholder="Project" />
       </SelectTrigger>
       <SelectContent>
         {(projects ?? []).map((project) => (
