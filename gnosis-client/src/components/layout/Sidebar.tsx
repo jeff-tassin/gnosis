@@ -6,6 +6,7 @@ import { ManageProjectsDialog } from '@/components/project/ManageProjectsDialog'
 import { TagList } from '@/components/tag/TagList'
 import { Button } from '@/components/ui/button'
 import { useLogout, type MeResponse } from '@/hooks/useLogin'
+import { SWITCHER_SHORTCUT } from '@/lib/shortcuts'
 import { setUiState, useUiState, type SidebarTab } from '@/lib/uiState'
 import { cn } from '@/lib/utils'
 
@@ -13,11 +14,6 @@ const TABS: { id: SidebarTab; label: string }[] = [
   { id: 'notes', label: 'Notes' },
   { id: 'tags', label: 'Tags' },
 ]
-
-// Shown next to the quick switcher button.
-const SWITCHER_SHORTCUT = /Mac|iPhone|iPad/.test(navigator.platform)
-  ? '⌘O'
-  : 'Ctrl+O'
 
 interface SidebarProps {
   me: MeResponse

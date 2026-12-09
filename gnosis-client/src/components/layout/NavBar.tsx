@@ -1,6 +1,10 @@
+import { Plus, Search } from 'lucide-react'
+import { CreateNoteDialog } from '@/components/note/CreateNoteDialog'
 import { ManageProjectsDialog } from '@/components/project/ManageProjectsDialog'
 import { ProjectSelect } from '@/components/project/ProjectSelect'
+import { Button } from '@/components/ui/button'
 import { useEnsureCurrentProject } from '@/hooks/useProjects'
+import { SWITCHER_SHORTCUT } from '@/lib/shortcuts'
 import { setUiState, useUiState } from '@/lib/uiState'
 
 // Full-width top bar of the logged-in layout. The brand sits on the left and
@@ -25,6 +29,22 @@ export function NavBar() {
             className="w-57 rounded-[10px] border-white/15 dark:bg-white/5 dark:hover:bg-white/10"
           />
           <ManageProjectsDialog />
+        </div>
+        <div className="flex items-center gap-2.5">
+          <Button
+            size="xs"
+            title={`Find a note (${SWITCHER_SHORTCUT})`}
+            onClick={() => setUiState({ quickSwitcherOpen: true })}
+          >
+            <Search />
+            Find Note
+          </Button>
+          <CreateNoteDialog>
+            <Button size="xs">
+              <Plus />
+              New Note
+            </Button>
+          </CreateNoteDialog>
         </div>
       </nav>
     </header>
