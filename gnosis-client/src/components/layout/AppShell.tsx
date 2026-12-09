@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { QuickSwitcher } from '@/components/note/QuickSwitcher'
 import type { MeResponse } from '@/hooks/useLogin'
 import { setUiState } from '@/lib/uiState'
+import { NavBar } from './NavBar'
 import { Sidebar } from './Sidebar'
 
 interface AppShellProps {
@@ -10,8 +11,9 @@ interface AppShellProps {
   children: React.ReactNode
 }
 
-// The logged-in layout: the note sidebar on the left, the note viewer (the
-// routed page) to its right, and the quick switcher on Ctrl/Cmd+O.
+// The logged-in layout: the nav bar across the top; below it the note sidebar
+// on the left and the note viewer (the routed page) to its right; and the
+// quick switcher on Ctrl/Cmd+O.
 export function AppShell({ me, children }: AppShellProps) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -25,9 +27,12 @@ export function AppShell({ me, children }: AppShellProps) {
   }, [])
 
   return (
-    <div className="flex h-full">
-      <Sidebar me={me} />
-      <main className="h-full min-w-0 flex-1">{children}</main>
+    <div className="flex h-full flex-col">
+      <NavBar />
+      <div className="flex min-h-0 flex-1">
+        <Sidebar me={me} />
+        <main className="h-full min-w-0 flex-1">{children}</main>
+      </div>
       <QuickSwitcher />
     </div>
   )
