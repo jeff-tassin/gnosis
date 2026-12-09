@@ -1,4 +1,4 @@
-import { Plus, Search } from 'lucide-react'
+import { ListChecks, Plus, Search } from 'lucide-react'
 import { CreateNoteDialog } from '@/components/note/CreateNoteDialog'
 import { ManageProjectsDialog } from '@/components/project/ManageProjectsDialog'
 import { ProjectSelect } from '@/components/project/ProjectSelect'
@@ -46,6 +46,18 @@ export function NavBar() {
             </Button>
           </CreateNoteDialog>
         </div>
+        {/* Placeholder until the TODO feature exists (D1). aria-disabled
+            rather than disabled keeps the designed look and lets the
+            tooltip show. */}
+        <Button
+          size="xs"
+          aria-disabled="true"
+          title="TODO list (coming soon)"
+          className="cursor-default hover:bg-primary"
+        >
+          <ListChecks />
+          TODO
+        </Button>
       </nav>
     </header>
   )
