@@ -1,7 +1,9 @@
+import logging
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import uvicorn
-from fastapi import APIRouter, FastAPI, HTTPException, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -24,6 +26,27 @@ async def auth_error_handler(_request: Request, _exc: AuthenticationError):
     )
     response.delete_cookie(key=SESSION_COOKIE)
     return response
+
+
+# Uvicorn's error logger writes to the console in the same format as its own
+# startup and access lines.
+_error_log = logging.getLogger("uvicorn.error")
+
+
+@app.middleware("http")
+async def log_unhandled_exceptions(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Print the traceback of any exception no handler turned into a response."""
+    try:
+        return await call_next(request)
+    except Exception:  # noqa: BLE001 — last-resort handler: log, then answer 500
+        _error_log.exception(
+            "Unhandled exception on %s %s", request.method, request.url.path
+        )
+        return JSONResponse(
+            status_code=500, content={"detail": "Internal Server Error"}
+        )
 
 
 api_router = APIRouter(prefix="/api")
