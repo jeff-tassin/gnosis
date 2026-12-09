@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { LogOut, Plus, Search } from 'lucide-react'
 import { CreateNoteDialog } from '@/components/note/CreateNoteDialog'
 import { NoteList } from '@/components/note/NoteList'
@@ -7,7 +6,6 @@ import { ManageProjectsDialog } from '@/components/project/ManageProjectsDialog'
 import { TagList } from '@/components/tag/TagList'
 import { Button } from '@/components/ui/button'
 import { useLogout, type MeResponse } from '@/hooks/useLogin'
-import { useProjectList } from '@/hooks/useProjects'
 import { setUiState, useUiState, type SidebarTab } from '@/lib/uiState'
 import { cn } from '@/lib/utils'
 
@@ -29,19 +27,7 @@ interface SidebarProps {
 // (or the tags used in it), with the account at the bottom.
 export function Sidebar({ me }: SidebarProps) {
   const { projectId, sidebarTab } = useUiState()
-  const { data: projects } = useProjectList()
   const logout = useLogout()
-
-  // The sidebar always shows one project. With none chosen yet, or when the
-  // remembered one is gone (deleted, or left over from another account on
-  // this browser), fall back to the first project.
-  useEffect(() => {
-    if (!projects) return
-    if (!projects.some((project) => project.id === projectId)) {
-      const fallback = projects[0]?.id ?? null
-      if (fallback !== projectId) setUiState({ projectId: fallback })
-    }
-  }, [projectId, projects])
 
   return (
     <aside className="flex h-full w-72 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">

@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { apiFetch } from '@/lib/api'
+import { setUiState, useUiState } from '@/lib/uiState'
 
 // Mirrors ProjectResponse in ../gnosis-server/src/routes/api_schemas.py
 export interface ProjectResponse {
@@ -82,4 +84,20 @@ export function useDeleteProject() {
     mutationFn: (projectId: number) => deleteProject(projectId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['projects'] }),
   })
+}
+
+// The app always shows one project. With none chosen yet, or when the
+// remembered one is gone (deleted, or left over from another account on this
+// browser), fall back to the first project. Mounted once, by the nav bar.
+export function useEnsureCurrentProject() {
+  const { projectId } = useUiState()
+  const { data: projects } = useProjectList()
+
+  useEffect(() => {
+    if (!projects) return
+    if (!projects.some((project) => project.id === projectId)) {
+      const fallback = projects[0]?.id ?? null
+      if (fallback !== projectId) setUiState({ projectId: fallback })
+    }
+  }, [projectId, projects])
 }

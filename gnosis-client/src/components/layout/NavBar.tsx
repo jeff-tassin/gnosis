@@ -1,13 +1,32 @@
+import { ManageProjectsDialog } from '@/components/project/ManageProjectsDialog'
+import { ProjectSelect } from '@/components/project/ProjectSelect'
+import { useEnsureCurrentProject } from '@/hooks/useProjects'
+import { setUiState, useUiState } from '@/lib/uiState'
+
 // Full-width top bar of the logged-in layout. The brand sits on the left and
 // the global controls (project picker, Find Note, New Note, TODO, user menu)
 // are grouped on the right, inside the <nav>.
 export function NavBar() {
+  const { projectId } = useUiState()
+  useEnsureCurrentProject()
+
   return (
     <header className="flex h-16 shrink-0 items-center gap-6 border-b bg-background px-6">
       <div className="flex min-w-0 flex-1 items-center">
         <Brand />
       </div>
-      <nav aria-label="Main" className="flex items-center gap-7" />
+      <nav aria-label="Main" className="flex items-center gap-7">
+        <div className="flex items-center gap-2.5">
+          <ProjectSelect
+            value={projectId}
+            onChange={(id) => setUiState({ projectId: id })}
+            aria-label="Current project"
+            size="sm"
+            className="w-57 rounded-[10px] border-white/15 dark:bg-white/5 dark:hover:bg-white/10"
+          />
+          <ManageProjectsDialog />
+        </div>
+      </nav>
     </header>
   )
 }
