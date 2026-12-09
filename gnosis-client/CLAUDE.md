@@ -36,7 +36,8 @@ with TanStack ecosystem tools that talks to the FastAPI `gnosis-server`. See
 ### Source Structure
 - `src/routes/` - File-based routing; new `.tsx` files automatically become routes
 - `src/routes/__root.tsx` - Root layout: shows the login page or the app shell
-- `src/components/layout/` - `AppShell` (sidebar + viewer + quick switcher) and `Sidebar`
+- `src/components/layout/` - `AppShell` (nav bar on top; sidebar + viewer below;
+  quick switcher), `NavBar` and `Sidebar`
 - `src/components/note/` - Note viewer (`NoteView`: edit/live modes, autosave),
   `NoteEditor`, `NoteMarkdown`, `QuickSwitcher`, `NoteList`, dialogs
 - `src/components/project/`, `src/components/tag/`, `src/components/auth/`
