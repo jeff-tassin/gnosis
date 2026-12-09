@@ -4,8 +4,27 @@
 export function NavBar() {
   return (
     <header className="flex h-16 shrink-0 items-center gap-6 border-b bg-background px-6">
-      <div className="flex min-w-0 flex-1 items-center" />
+      <div className="flex min-w-0 flex-1 items-center">
+        <Brand />
+      </div>
       <nav aria-label="Main" className="flex items-center gap-7" />
     </header>
+  )
+}
+
+// The bee mark and the wordmark. Deliberately not a link. The PNG is 64px,
+// so it stays sharp at 36px on high-density screens.
+function Brand() {
+  return (
+    <span className="flex shrink-0 items-center gap-2.5 text-2xl font-bold tracking-tight text-foreground">
+      <img
+        src="/static/gnosis_bee_dark_64.png"
+        alt=""
+        className="size-9"
+      />
+      <span>
+        <span className="text-green-400">G</span>nosis
+      </span>
+    </span>
   )
 }
