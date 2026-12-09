@@ -3,14 +3,20 @@ import { CreateNoteDialog } from '@/components/note/CreateNoteDialog'
 import { ManageProjectsDialog } from '@/components/project/ManageProjectsDialog'
 import { ProjectSelect } from '@/components/project/ProjectSelect'
 import { Button } from '@/components/ui/button'
+import type { MeResponse } from '@/hooks/useLogin'
 import { useEnsureCurrentProject } from '@/hooks/useProjects'
 import { SWITCHER_SHORTCUT } from '@/lib/shortcuts'
 import { setUiState, useUiState } from '@/lib/uiState'
+import { UserMenu } from './UserMenu'
 
 // Full-width top bar of the logged-in layout. The brand sits on the left and
 // the global controls (project picker, Find Note, New Note, TODO, user menu)
 // are grouped on the right, inside the <nav>.
-export function NavBar() {
+interface NavBarProps {
+  me: MeResponse
+}
+
+export function NavBar({ me }: NavBarProps) {
   const { projectId } = useUiState()
   useEnsureCurrentProject()
 
@@ -58,6 +64,7 @@ export function NavBar() {
           <ListChecks />
           TODO
         </Button>
+        <UserMenu me={me} />
       </nav>
     </header>
   )
