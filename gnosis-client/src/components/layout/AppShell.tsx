@@ -30,7 +30,7 @@ export function AppShell({ me, children }: AppShellProps) {
     <div className="flex h-full flex-col">
       <NavBar me={me} />
       <div className="flex min-h-0 flex-1">
-        <Sidebar me={me} />
+        <Sidebar />
         <main className="h-full min-w-0 flex-1">{children}</main>
       </div>
       <QuickSwitcher />
