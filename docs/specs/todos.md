@@ -1,4 +1,4 @@
-Status: draft · Epic: gnosis-1m1 · PR: https://github.com/jeff-tassin/gnosis/pull/11 · Figma: none
+Status: approved · Epic: gnosis-1m1 · PR: https://github.com/jeff-tassin/gnosis/pull/11 · Figma: none
 
 # Todos
 
