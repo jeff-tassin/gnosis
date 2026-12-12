@@ -2,11 +2,17 @@
 
 This project uses **bd** (beads) for issue tracking. Run `bd prime` for full workflow context.
 
-> **Architecture in one line:** Issues live in a local Dolt database
-> (`.beads/dolt/`); cross-machine sync uses `bd dolt push/pull` (a
-> git-compatible protocol), stored under `refs/dolt/data` on your git
+> **Architecture in one line:** Issues live in the `gnosis` database on a
+> shared Dolt server (`~/.beads/shared-server/`, one server per machine,
+> one database per project); cross-machine sync uses `bd dolt push/pull`
+> (a git-compatible protocol), stored under `refs/dolt/data` on your git
 > remote — separate from `refs/heads/*` where your code lives.
 > `.beads/issues.jsonl` is a passive export, not the wire protocol.
+>
+> **Setup on a new machine:** shared server mode needs the `dolt` binary
+> on `PATH` (`brew install dolt`). After cloning, run `bd bootstrap` to
+> pull the database from `refs/dolt/data`, then check that `bd context`
+> reports `mode: server`.
 >
 > See [sync-concepts](https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md)
 > for the one-screen overview and anti-patterns (don't treat JSONL as the
