@@ -75,3 +75,5 @@ sync:
     remote: "git+https://github.com/jeff-tassin/gnosis.git"
 export:
     auto: true
+dolt:
+    shared-server: true

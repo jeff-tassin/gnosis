@@ -1,7 +1,7 @@
 {
   "database": "dolt",
   "backend": "dolt",
-  "dolt_mode": "embedded",
+  "dolt_mode": "server",
   "dolt_database": "gnosis",
   "project_id": "5bfb2363-41cb-476e-ad3a-b8cc72b73317"
 }
