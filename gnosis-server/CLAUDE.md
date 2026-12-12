@@ -26,6 +26,11 @@ PostgreSQL DDL with indexes on common query columns.
 ### Data Model (`@src/models/`)
 
 - SQLAlchemy 2.0+ ORM models using `DeclarativeBase`
+- Every table has an auto-incrementing primary key, defined as:
+  `id INT4 GENERATED ALWAYS AS IDENTITY PRIMARY KEY`
+- Exception: a table that defines constants has a non-auto-incrementing
+  primary key, defined as `id INT4 PRIMARY KEY`. Its ids are assigned by hand
+  in the DDL.
 - All tables should have a created_at and updated_at timestampz column.
 - The created_at column should be defined as: `TIMESTAMPTZ DEFAULT NOW() NOT NULL`
 - The updated_at column should be defined as: `TIMESTAMPTZ`
