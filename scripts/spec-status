@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Show the status of every requirement in a spec, with the beads that cover it.
+
+Usage: scripts/spec-status [docs/specs/<file>.md ...]   (default: every spec)
+
+Requirements are the `- **V1** ...` bullets of the spec file. Beads are tied to
+them by their spec field, e.g. "docs/specs/todos.md: V1, V3-V5" (see "Beads and
+Specs" in CLAUDE.md). Only leaf beads count; epics and features are skipped.
+
+Status of a requirement:
+  done         every covering bead is closed
+  in progress  a covering bead is in progress, or only some are closed
+  open         no covering bead has been started
+  no bead      no bead's spec field names it
+"""
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+REQUIREMENT = re.compile(r"^- \*\*([A-Z]+\d+)\*\*\s+(.*)$")
+LABEL = re.compile(r"([A-Z]+)(\d+)(?:-([A-Z]+)?(\d+))?")
+MARK = {"closed": "✓", "in_progress": "◐", "blocked": "●", "deferred": "❄"}
+COLOR = {"done": "32", "in progress": "33", "open": "0", "no bead": "31"}
+
+
+def requirements(spec: Path) -> dict[str, str]:
+    """Label -> text of its first line, in the order the spec lists them."""
+    found: dict[str, str] = {}
+    for line in spec.read_text().splitlines():
+        match = REQUIREMENT.match(line)
+        if match:
+            found[match[1]] = match[2]
+    return found
+
+
+def beads(spec: str) -> list[dict]:
+    """Leaf beads whose spec field starts with the spec's path."""
+    out = subprocess.run(
+        ["bd", "list", "--spec", spec, "--all", "--limit", "0", "--json"],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    if out.returncode != 0:
+        sys.exit(f"bd list failed: {out.stderr.strip()}")
+    found = json.loads(out.stdout or "[]")
+    parents = {bead.get("parent") for bead in found}
+    return [bead for bead in found if bead["id"] not in parents]
+
+
+def labels(spec_id: str) -> list[str]:
+    """'docs/specs/x.md: V1, T2-T4' -> ['V1', 'T2', 'T3', 'T4']."""
+    result = []
+    for letter, first, _, last in LABEL.findall(spec_id.partition(": ")[2]):
+        result += [f"{letter}{n}" for n in range(int(first), int(last or first) + 1)]
+    return result
+
+
+def status(covering: list[dict]) -> str:
+    states = [bead["status"] for bead in covering]
+    if not states:
+        return "no bead"
+    if all(state == "closed" for state in states):
+        return "done"
+    if "closed" in states or "in_progress" in states:
+        return "in progress"
+    return "open"
+
+
+def report(spec: Path) -> None:
+    name = str(spec.resolve().relative_to(ROOT))
+    reqs = requirements(spec)
+    covering: dict[str, list[dict]] = {label: [] for label in reqs}
+    unknown: dict[str, list[str]] = {}
+    for bead in sorted(beads(name), key=lambda bead: bead["id"]):
+        for label in labels(bead.get("spec_id") or ""):
+            if label in covering:
+                covering[label].append(bead)
+            else:
+                unknown.setdefault(label, []).append(bead["id"])
+
+    rows = []
+    for label, text in reqs.items():
+        ids = "  ".join(
+            f"{bead['id']} {MARK.get(bead['status'], '○')}" for bead in covering[label]
+        )
+        rows.append((label, status(covering[label]), ids or "-", text))
+
+    tty = sys.stdout.isatty()
+    width = max((len(row[2]) for row in rows), default=5)
+    counts = {key: sum(row[1] == key for row in rows) for key in COLOR}
+    summary = ", ".join(f"{n} {key}" for key, n in counts.items() if n)
+    print(f"{name}: {len(rows)} requirements ({summary})\n")
+    print(f"{'REQ':<5} {'STATUS':<12} {'BEADS':<{width}}  REQUIREMENT")
+    for label, state, ids, text in rows:
+        shown = f"{state:<12}"
+        if tty:
+            shown = f"\033[{COLOR[state]}m{shown}\033[0m"
+        text = text if len(text) <= 60 else text[:59] + "…"
+        print(f"{label:<5} {shown} {ids:<{width}}  {text}")
+    print("\n○ open  ◐ in progress  ● blocked  ❄ deferred  ✓ closed")
+    for label, ids in unknown.items():
+        print(f"warning: {label} is not in the spec (named by {', '.join(ids)})")
+
+
+def main() -> None:
+    specs = [Path(arg) for arg in sys.argv[1:]] or sorted(ROOT.glob("docs/specs/*.md"))
+    if not specs:
+        sys.exit("no specs in docs/specs/")
+    for index, spec in enumerate(specs):
+        if not spec.is_file():
+            sys.exit(f"not a file: {spec}")
+        if index:
+            print()
+        report(spec)
+
+
+if __name__ == "__main__":
+    main()

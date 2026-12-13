@@ -1,4 +1,4 @@
-Status: approved · Epic: gnosis-1m1 · PR: https://github.com/jeff-tassin/gnosis/pull/11 · Figma: none
+Status: in progress · Epic: gnosis-1m1 · PR: https://github.com/jeff-tassin/gnosis/pull/11 · Figma: none
 
 # Todos
 
@@ -153,6 +153,10 @@ app's current look:
 - **Every save is version-checked, not only saves after a completion.** The
   same note open in two tabs already overwrites itself silently; the check
   fixes both cases with one rule.
+- **A note's version is an integer column**, `gnosis.notes.version`,
+  incremented on every save. `updated_at` was not used: its trigger fires only
+  when the title, text or project change, and timestamps compare awkwardly
+  across JSON.
 - **Tables follow the standard design** in `gnosis-server/CLAUDE.md`:
   auto-incrementing `id`, `created_at`, `updated_at` with its trigger, in the
   `gnosis` schema.
@@ -161,5 +165,4 @@ app's current look:
 
 Not user-facing; settled by whoever builds the task.
 
-- How a note's version is tracked.
 - How manual order positions are stored so that a drag rewrites few rows.

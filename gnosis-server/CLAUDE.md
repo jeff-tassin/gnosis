@@ -77,6 +77,21 @@ PostgreSQL DDL with indexes on common query columns.
 - Ids in request bodies (e.g. a note's `project_id`) are checked with
   `get_owned()` too.
 
+## Note Versions
+
+- `gnosis.notes.version` (INT4, starts at 1) is incremented on every save
+  (`PUT /notes/{id}`), even one that changes nothing. Recording a view leaves
+  it alone.
+- `NoteResponse.version` returns it; `NoteUpdate.version` is required and names
+  the version the save is based on. A missing version answers 422.
+- `update_note` checks and increments in one statement
+  (`UPDATE ... WHERE id = :id AND version = :base ... RETURNING id`), so of two
+  saves from the same version exactly one succeeds. The other answers 409 with
+  `STALE_VERSION_DETAIL` and changes nothing. The duplicate-title 409 has a
+  different detail text.
+- Any other code that changes a note's title, text or project must increment
+  the version in the same way.
+
 ## API Layer
 
 - Use FastAPI REST Framework to expose REST endpoints

@@ -12,6 +12,7 @@ Gnosis is a personal knowledge manager modeled on [Obsidian](https://obsidian.md
 - **Titles** identify notes and are unique per user, case-insensitively, across all of the user's projects (`idx_notes_user_lower_title`). Titles may not contain `[`, `]`, `|`, or line breaks.
 - **Wikilinks**: `[[Title]]` or `[[Title|alias]]`, resolved case-insensitively by title. Following an unresolved link creates the note (in the linking note's project).
 - **Projects** group notes; every note belongs to exactly one. The sidebar always shows one project (its dropdown sets it); opening a note switches the sidebar to that note's project. A project that still has notes cannot be deleted.
+- **Save versions**: every note has a version that changes on each save. A save states the version it was based on; the server rejects a save based on any other version (409) and leaves the note unchanged, so two tabs or devices cannot silently overwrite each other. Viewing a note does not change its version.
 - **Ownership**: notes, projects, and tags belong to the user who created them. No user can see or learn of another user's data — every query is scoped by `user_id`, and cross-user access answers 404.
 - **Tags** follow Obsidian's rules: `#tag` at the start of the text or after whitespace; letters, digits, `_`, `-`, with `/` for nesting (`#inbox/to-read`); at least one non-numeric character; case-insensitive; ignored inside code. They are derived from note text on every save — there is no separate tag editing. Filtering by `inbox` also matches `inbox/to-read`.
 - **Quick switcher** (Ctrl/Cmd+O): find a note by title across all projects (fuzzy), search by tag with a leading `#`, or create a note from the typed title.
@@ -47,6 +48,7 @@ Conventions:
 - No migration tool. Schema is a hand-maintained DDL file (`gnosis-server/scripts/db_schema.sql`) plus `scripts/seeders.sql`. A model change comes with a matching DDL change.
 - Every table: `created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL`, nullable `updated_at TIMESTAMPTZ` maintained by a per-table `BEFORE UPDATE` trigger calling `gnosis.update_updated_at()`. SQLAlchemy `created_at` uses `server_default=func.now()`.
 - Case-insensitive uniqueness (usernames, project names, note titles, tags) is enforced by functional unique indexes on `LOWER(...)`; routes map the violation to a 409 by index name.
+- `gnosis.notes.version` is the note's save version: `update_note` checks and increments it in a single `UPDATE ... WHERE version = :base`.
 - Model class names: singular table name + `Model` (`note_tags` → `NoteTagModel`), all models in `src/models/gnosis_model.py`. Use `select()`, never `session.query()`. Session parameters are always named `session`.
 
 ## Architecture Patterns
@@ -76,6 +78,13 @@ Conventions:
 - **Files in `docs/specs/` describe planned behavior, not current behavior.** Never treat them as a description of the app. Current behavior is documented in the CLAUDE.md files and `docs/design/`.
 - A PR that changes behavior updates the current docs in the same PR. The last PR of an epic deletes its spec. See `docs/README.md`.
 
+## Beads and Specs
+
+- Every bead created for work described in `docs/specs/` sets the spec field: `--spec-id "docs/specs/<file>.md: <requirement labels>"` (for example `--spec-id "docs/specs/todos.md: V1, V2"`). `bd show` prints it as the `Spec:` line.
+- An epic sets the path alone.
+- Do not repeat the spec reference in the description.
+- `bd list --spec "docs/specs/<file>.md"` lists a spec's beads.
+- `scripts/spec-status [spec]` shows every requirement of a spec with its status and the beads that cover it.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:46cd31e7 -->
 ## Beads Issue Tracker

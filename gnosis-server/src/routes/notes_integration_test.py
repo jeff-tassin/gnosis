@@ -1,5 +1,5 @@
 """Integration tests for the notes routes: CRUD, title uniqueness, projects,
-view tracking, and per-user isolation.
+view tracking, save versions, and per-user isolation.
 
 Runs against the test Postgres database (docker-compose.yml, port 2347)
 through the FastAPI app.
@@ -7,6 +7,8 @@ through the FastAPI app.
 Run from the server project root:
     PYTHONPATH=src uv run pytest src/routes/notes_integration_test.py
 """
+
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -66,7 +68,12 @@ def test_note_crud(logged_in_client, project):
 
     updated = logged_in_client.put(
         f"/api/notes/{note_id}",
-        json={"title": f"  {title} 2  ", "note": "new", "project_id": project["id"]},
+        json={
+            "title": f"  {title} 2  ",
+            "note": "new",
+            "project_id": project["id"],
+            "version": note["version"],
+        },
     )
     assert updated.status_code == 200
     # Titles are stripped on write.
@@ -108,7 +115,12 @@ def test_duplicate_title_conflicts_case_insensitively(logged_in_client, project)
 
     renamed = logged_in_client.put(
         f"/api/notes/{other['id']}",
-        json={"title": title.lower(), "note": "", "project_id": project["id"]},
+        json={
+            "title": title.lower(),
+            "note": "",
+            "project_id": project["id"],
+            "version": other["version"],
+        },
     )
     assert renamed.status_code == 409
 
@@ -131,7 +143,12 @@ def test_note_can_keep_its_title_and_change_case(logged_in_client, project):
     note = create_note(logged_in_client, project["id"], title)
     updated = logged_in_client.put(
         f"/api/notes/{note['id']}",
-        json={"title": title.upper(), "note": "edited", "project_id": project["id"]},
+        json={
+            "title": title.upper(),
+            "note": "edited",
+            "project_id": project["id"],
+            "version": note["version"],
+        },
     )
     assert updated.status_code == 200
     assert updated.json()["title"] == title.upper()
@@ -143,7 +160,12 @@ def test_move_note_to_another_project(logged_in_client, project):
     try:
         moved = logged_in_client.put(
             f"/api/notes/{note['id']}",
-            json={"title": note["title"], "note": "", "project_id": target["id"]},
+            json={
+                "title": note["title"],
+                "note": "",
+                "project_id": target["id"],
+                "version": note["version"],
+            },
         )
         assert moved.status_code == 200
         assert moved.json()["project_id"] == target["id"]
@@ -169,6 +191,118 @@ def test_viewing_a_note_does_not_modify_it(logged_in_client, project):
     assert viewed["last_viewed_at"] is not None
     # A view is not an edit.
     assert viewed["updated_at"] is None
+    assert viewed["version"] == note["version"]
+
+
+def test_new_note_has_a_version(logged_in_client, project):
+    note = create_note(logged_in_client, project["id"], unique("Versioned"))
+    assert note["version"] == 1
+
+    fetched = logged_in_client.get(f"/api/notes/{note['id']}").json()
+    assert fetched["version"] == 1
+
+
+def test_every_save_changes_the_version(logged_in_client, project):
+    note = create_note(logged_in_client, project["id"], unique("Saved"), "one")
+    body = {"title": note["title"], "note": "two", "project_id": project["id"]}
+
+    saved = logged_in_client.put(
+        f"/api/notes/{note['id']}", json={**body, "version": note["version"]}
+    )
+    assert saved.status_code == 200
+    assert saved.json()["version"] != note["version"]
+
+    # A save that changes nothing is still a save.
+    saved_again = logged_in_client.put(
+        f"/api/notes/{note['id']}", json={**body, "version": saved.json()["version"]}
+    )
+    assert saved_again.status_code == 200
+    assert saved_again.json()["version"] not in (
+        note["version"],
+        saved.json()["version"],
+    )
+    fetched = logged_in_client.get(f"/api/notes/{note['id']}").json()
+    assert fetched["version"] == saved_again.json()["version"]
+
+
+def test_save_based_on_an_old_version_is_rejected(logged_in_client, project):
+    stem = unique("stale").replace(" ", "-")
+    note = create_note(
+        logged_in_client, project["id"], unique("Stale"), f"first #{stem}-kept"
+    )
+    note_url = f"/api/notes/{note['id']}"
+    current = logged_in_client.put(
+        note_url,
+        json={
+            "title": note["title"],
+            "note": f"second #{stem}-kept",
+            "project_id": project["id"],
+            "version": note["version"],
+        },
+    ).json()
+
+    # A second save from the version the first one was based on.
+    stale = logged_in_client.put(
+        note_url,
+        json={
+            "title": unique("Stale Renamed"),
+            "note": f"third #{stem}-lost",
+            "project_id": project["id"],
+            "version": note["version"],
+        },
+    )
+    assert stale.status_code == 409
+    assert "changed" in stale.json()["detail"]
+
+    # The note is exactly as the first save left it.
+    assert logged_in_client.get(note_url).json() == current
+    assert current["note"] == f"second #{stem}-kept"
+    assert current["tags"] == [f"{stem}-kept"]
+
+    # Saving again from the current version works.
+    retried = logged_in_client.put(
+        note_url,
+        json={
+            "title": note["title"],
+            "note": "fourth",
+            "project_id": project["id"],
+            "version": current["version"],
+        },
+    )
+    assert retried.status_code == 200
+    assert retried.json()["note"] == "fourth"
+
+
+def test_of_simultaneous_saves_from_one_version_exactly_one_wins(
+    logged_in_client, project
+):
+    note = create_note(logged_in_client, project["id"], unique("Raced"), "start")
+
+    def save(n: int) -> int:
+        return logged_in_client.put(
+            f"/api/notes/{note['id']}",
+            json={
+                "title": note["title"],
+                "note": f"save {n}",
+                "project_id": project["id"],
+                "version": note["version"],
+            },
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        statuses = sorted(pool.map(save, range(8)))
+
+    assert statuses == [200] + [409] * 7
+
+
+def test_save_without_a_version_is_rejected(logged_in_client, project):
+    note = create_note(logged_in_client, project["id"], unique("Unversioned"), "one")
+    saved = logged_in_client.put(
+        f"/api/notes/{note['id']}",
+        json={"title": note["title"], "note": "two", "project_id": project["id"]},
+    )
+    assert saved.status_code == 422
+    assert logged_in_client.get(f"/api/notes/{note['id']}").json() == note
 
 
 def test_notes_list_is_in_case_insensitive_title_order(logged_in_client, project):
@@ -202,7 +336,12 @@ def test_users_cannot_see_or_touch_each_others_notes(
     assert (
         other_user_client.put(
             note_url,
-            json={"title": "hijacked", "note": "", "project_id": project["id"]},
+            json={
+                "title": "hijacked",
+                "note": "",
+                "project_id": project["id"],
+                "version": note["version"],
+            },
         ).status_code
         == 404
     )

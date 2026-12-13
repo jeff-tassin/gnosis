@@ -74,6 +74,10 @@ CREATE TABLE gnosis.notes (
     note TEXT NOT NULL,
     project_id INT4 NOT NULL REFERENCES gnosis.projects(id),
     user_id INT4 NOT NULL REFERENCES gnosis.users(id),
+    -- Incremented on every save (PUT), whether or not anything changed;
+    -- recording a view leaves it alone. A save names the version it was
+    -- based on and is rejected when that is not the current one.
+    version INT4 NOT NULL DEFAULT 1,
     last_viewed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
     updated_at TIMESTAMPTZ
