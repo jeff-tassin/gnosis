@@ -76,6 +76,13 @@ Conventions:
 - **Files in `docs/specs/` describe planned behavior, not current behavior.** Never treat them as a description of the app. Current behavior is documented in the CLAUDE.md files and `docs/design/`.
 - A PR that changes behavior updates the current docs in the same PR. The last PR of an epic deletes its spec. See `docs/README.md`.
 
+## Beads and Specs
+
+- Every bead created for work described in `docs/specs/` sets the spec field: `--spec-id "docs/specs/<file>.md: <requirement labels>"` (for example `--spec-id "docs/specs/todos.md: V1, V2"`). `bd show` prints it as the `Spec:` line.
+- An epic sets the path alone.
+- Do not repeat the spec reference in the description.
+- `bd list --spec "docs/specs/<file>.md"` lists a spec's beads.
+- `scripts/spec-status [spec]` shows every requirement of a spec with its status and the beads that cover it.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:46cd31e7 -->
 ## Beads Issue Tracker
