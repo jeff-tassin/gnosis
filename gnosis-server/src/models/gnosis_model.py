@@ -8,6 +8,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -87,6 +88,11 @@ class NoteModel(Base):
     )
     user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("gnosis.users.id"), nullable=False
+    )
+    # Incremented on every save, whether or not anything changed; a view
+    # (last_viewed_at) leaves it alone.
+    version: Mapped[int] = mapped_column(
+        Integer, server_default=text("1"), nullable=False
     )
     # When the owner last opened the note; drives the "recently viewed"
     # ordering. Does not bump updated_at (see the notes_updated_at trigger).

@@ -18,6 +18,10 @@ router = APIRouter(prefix="/notes", tags=["notes"])
 
 MAX_TITLE_LENGTH = 256
 
+# The 409 for a save based on an old version. Clients tell it apart from the
+# duplicate-title 409 by this text.
+STALE_VERSION_DETAIL = "The note has changed since this version was loaded"
+
 # Characters that would break [[Title]] and [[Title|alias]] wikilinks.
 _FORBIDDEN_TITLE_CHARS = "[]|\n\r"
 
@@ -131,11 +135,29 @@ def update_note(
     project = get_owned(
         session, ProjectModel, payload.project_id, user, detail="Project not found"
     )
-    note.title = _validated_title(payload.title)
-    note.note = payload.note
-    note.project_id = project.id
+    title = _validated_title(payload.title)
     try:
-        session.flush()
+        # One statement checks the base version and increments it, so of two
+        # saves based on the same version exactly one succeeds. The version
+        # changes on every save, even one that changes nothing.
+        saved_id = session.scalar(
+            update(NoteModel)
+            .where(NoteModel.id == note.id, NoteModel.version == payload.version)
+            .values(
+                title=title,
+                note=payload.note,
+                project_id=project.id,
+                version=NoteModel.version + 1,
+            )
+            .returning(NoteModel.id)
+        )
+        if saved_id is None:
+            session.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=STALE_VERSION_DETAIL,
+            )
+        session.refresh(note)
         NoteService.sync_note_tags(session, note)
         session.commit()
     except IntegrityError as exc:

@@ -99,6 +99,7 @@ def test_note_tags_follow_the_text(logged_in_client, project):
             "title": note["title"],
             "note": f"only #{stem}-one now",
             "project_id": project["id"],
+            "version": note["version"],
         },
     )
     assert updated.json()["tags"] == [f"{stem}-one"]

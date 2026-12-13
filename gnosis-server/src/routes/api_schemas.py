@@ -59,7 +59,9 @@ class NoteCreate(NoteBase):
 
 
 class NoteUpdate(NoteBase):
-    pass
+    # The version of the note this save is based on (NoteResponse.version).
+    # A save based on any other version than the current one is rejected.
+    version: int
 
 
 class NoteSummaryResponse(BaseModel):
@@ -80,6 +82,9 @@ class NoteSummaryResponse(BaseModel):
 
 class NoteResponse(NoteSummaryResponse):
     note: str
+    # Changes on every save of the note; sent back with the next save
+    # (NoteUpdate.version).
+    version: int
 
 
 class TagResponse(BaseModel):
