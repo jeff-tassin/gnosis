@@ -5,6 +5,8 @@
 node_modules/
 dist/
 .tanstack/
+gnosis-client/e2e/test-results/
+gnosis-client/e2e/report/
 
 # gnosis-server
 .venv/

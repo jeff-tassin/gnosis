@@ -103,6 +103,7 @@ PostgreSQL DDL with indexes on common query columns.
 - `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078 (override with `GNOSIS_SERVER_PORT`)
 - Serves the built SPA from the sibling `../gnosis-client/dist` directory in production.
 - `PYTHONPATH=src uv run python src/create_user.py <username>` — create a user (there is no sign-up page).
+- `src/e2e_user.py` creates and removes the users of the client's browser tests (`gnosis-client/e2e`). It uses the test database, like pytest.
 
 ## Type Checking
 

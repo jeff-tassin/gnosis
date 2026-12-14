@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build && tsc",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "yarn build && playwright test"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",
@@ -29,6 +30,7 @@
     "tw-animate-css": "^1.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/typography": "^0.5.20",
     "@types/mdast": "^4.0.4",
     "@types/node": "^22.10.2",

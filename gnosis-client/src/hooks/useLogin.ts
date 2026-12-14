@@ -96,13 +96,18 @@ export function useLogout() {
   return useMutation({
     mutationFn: logout,
     onSuccess: () => {
-      // The session is gone, so wipe the entire cache and the view state to
-      // ensure nothing from the previous session leaks into the next.
-      queryClient.clear()
-      resetUiState()
-      // Re-seed /me to null so the root layout immediately shows the login
-      // page instead of waiting on a refetch.
+      // Set /me to null first so the root layout shows the login page at
+      // once. It must be set on the existing query: the root layout observes
+      // that query, and a cleared-and-recreated one would not re-render it.
       queryClient.setQueryData<MeResponse | null>(['me'], null)
+      // The session is gone, so drop everything else from the cache and
+      // reset the view state: nothing from this session may leak into the
+      // next.
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey[0] !== 'me',
+      })
+      queryClient.getMutationCache().clear()
+      resetUiState()
     },
   })
 }
