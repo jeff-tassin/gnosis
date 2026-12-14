@@ -44,6 +44,8 @@ with TanStack ecosystem tools that talks to the FastAPI `gnosis-server`. See
 - `src/hooks/` - TanStack Query hooks; one file per resource (e.g. `useNotes.ts`)
   wrapping the fetch calls and mutations for that resource
 - `src/lib/api.ts` - `apiFetch`, the one wrapper around `fetch` for `/api/*`
+- `src/lib/noteSaveQueue.ts` - Sends one note's saves one at a time (see Saving
+  notes below)
 - `src/lib/uiState.ts` - Client-only view state (selected project, sort,
   view mode, tag filter, quick switcher open), persisted to localStorage
 - `src/integrations/tanstack-query/` - QueryClient setup
@@ -62,6 +64,24 @@ with TanStack ecosystem tools that talks to the FastAPI `gnosis-server`. See
   `components/note/remarkGnosisLinks.ts`, which works on the parsed markdown
   tree so code is left alone. Its tag pattern mirrors the server's
   `NoteService._TAG_PATTERN` — change both together.
+- Saving notes: every save sends `version`, the `NoteResponse.version` the
+  text is based on. `NoteView` keeps that as `baseVersion`, taken from the
+  note when it is opened and from each save's response. It is not
+  `note.version`, which a background refetch can move ahead of the draft.
+  - All saves go through `useUpdateNote`, which queues them per note in
+    `lib/noteSaveQueue.ts`. A save that names a version this tab has already
+    saved over (a rename or the leave-the-note save sent while an autosave is
+    in flight) is sent based on the version this tab's last save produced, so
+    a tab never conflicts with itself.
+  - `isSaveConflict(error)` recognises the server's stale-version 409 by its
+    detail text (`STALE_VERSION_DETAIL`, mirrored from the server's
+    `routes/notes.py`; the duplicate-title 409 has another text).
+  - On a conflict `NoteView` stops saving (autosave, renames, the save on
+    leaving) and shows a banner. **Keep mine** loads the server's note and
+    saves the draft text over it, keeping the server's title and project.
+    **Reload** replaces the draft with the server's note. Saving resumes
+    after either.
+  - Leaving a note while its conflict is unresolved drops the unsaved edits.
 - Logic worth testing goes in a plain `.ts` module with a colocated
   `.test.ts(x)` file.
 - File names must differ by more than case (macOS is case-insensitive):
