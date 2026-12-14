@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { configDefaults, defineConfig } from 'vitest/config'
 import viteReact from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -25,6 +25,10 @@ export default defineConfig({
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
+  },
+  test: {
+    // e2e/ holds the Playwright suite (`yarn e2e`), not Vitest tests.
+    exclude: [...configDefaults.exclude, 'e2e/**'],
   },
   server: {
     port: clientPort,

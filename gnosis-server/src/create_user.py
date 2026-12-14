@@ -11,10 +11,26 @@ import getpass
 import sys
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from auth.auth_utils import hash_password
 from db.connection_manager import ConnectionManager, get_gnosis_session
 from models.gnosis_model import ProjectModel, UserModel
+
+
+def add_user(
+    session: Session, username: str, password: str, first_name: str | None = None
+) -> UserModel:
+    """Add a user and their starter project to the session, without committing."""
+    user = UserModel(
+        username=username,
+        first_name=first_name,
+        password=hash_password(password),
+    )
+    session.add(user)
+    session.flush()
+    session.add(ProjectModel(name="Personal", user_id=user.id))
+    return user
 
 
 def main() -> int:
@@ -44,14 +60,7 @@ def main() -> int:
             print(f"User '{username}' already exists", file=sys.stderr)
             return 1
 
-        user = UserModel(
-            username=username,
-            first_name=args.first_name,
-            password=hash_password(password),
-        )
-        session.add(user)
-        session.flush()
-        session.add(ProjectModel(name="Personal", user_id=user.id))
+        add_user(session, username, password, args.first_name)
         session.commit()
 
     print(f"Created user '{username}' with project 'Personal'")

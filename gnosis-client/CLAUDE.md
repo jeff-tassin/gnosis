@@ -10,6 +10,8 @@ yarn build                  # Build for production (vite build + tsc type-check)
 yarn preview                # Preview production build locally
 yarn test                   # Run all tests with Vitest
 yarn test path/to/file      # Run a single test file
+yarn e2e                    # Build, then run the Playwright browser tests
+yarn playwright test e2e/login.spec.ts   # Run one browser test file without rebuilding
 ```
 
 ### Adding UI Components
@@ -31,7 +33,7 @@ with TanStack ecosystem tools that talks to the FastAPI `gnosis-server`. See
 - **Styling**: Tailwind CSS v4 (+ `@tailwindcss/typography` for rendered notes)
 - **UI Components**: Shadcn UI (prefer Shadcn components when possible)
 - **Markdown**: react-markdown (CommonMark) + rehype-highlight (highlight.js)
-- **Testing**: Vitest
+- **Testing**: Vitest (unit), Playwright (browser, `e2e/`)
 
 ### Source Structure
 - `src/routes/` - File-based routing; new `.tsx` files automatically become routes
@@ -86,6 +88,40 @@ with TanStack ecosystem tools that talks to the FastAPI `gnosis-server`. See
   `.test.ts(x)` file.
 - File names must differ by more than case (macOS is case-insensitive):
   `NoteList.tsx` and `noteList.ts` would collide.
+
+### Browser tests (Playwright)
+
+`e2e/` holds tests that drive the client and the server together in Chromium.
+`yarn e2e` builds the client, then Playwright starts `gnosis-server` against
+the throwaway test database and tests the built client that server serves. No
+Vite dev server is involved.
+
+Prerequisites:
+- The test database is up: `docker compose up -d --wait` in `../gnosis-server`.
+- The server port (`GNOSIS_SERVER_PORT`, default 7078) is free. Playwright
+  never reuses a server that is already on the port, because it may be a dev
+  server on the dev database; it fails instead. With a dev server running, run
+  `GNOSIS_SERVER_PORT=7178 yarn e2e`.
+- Chromium is installed, once: `yarn playwright install chromium`.
+
+Writing tests:
+- Import `test` and `expect` from `e2e/fixtures.ts`, not from
+  `@playwright/test`.
+- The `user` fixture creates a fresh user (starter project "Personal", no
+  notes) and removes it, with everything it owns, after the test. Tests never
+  depend on seed data or on each other.
+- The `loggedInPage` fixture is a page already logged in as that user.
+- Users are created by `../gnosis-server/src/e2e_user.py`, which writes to
+  the test database.
+- `playwright test` alone tests the last build; rebuild after changing `src/`.
+- `E2E_BASE_URL=http://localhost:4003 yarn playwright test` points the tests
+  at an app that is already running (a Vite dev server), and Playwright starts
+  no server. The server behind that app must use the test database
+  (`GNOSIS_DB_PORT=2347`), or logins fail: the test users exist only there.
+- Reports and traces go to `e2e/report/` and `e2e/test-results/` (gitignored).
+  `yarn playwright show-report e2e/report` opens the last report.
+- Vitest ignores `e2e/` (`test.exclude` in `vite.config.ts`); `yarn build`
+  type-checks it.
 
 ### TypeScript
 - Strict mode enabled with no unused locals/parameters

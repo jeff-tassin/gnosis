@@ -23,7 +23,7 @@ Gnosis is a personal knowledge manager modeled on [Obsidian](https://obsidian.md
 
 Two sibling projects communicating over REST/JSON:
 
-- **Client**: React 19 + TypeScript (strict, ES2022), Vite, TanStack Router (file-based routes), TanStack Query, Tailwind CSS v4 (config-less, oklch CSS variables), shadcn/ui (new-york style, zinc base), Lucide icons, react-markdown + rehype-highlight, Vitest.
+- **Client**: React 19 + TypeScript (strict, ES2022), Vite, TanStack Router (file-based routes), TanStack Query, Tailwind CSS v4 (config-less, oklch CSS variables), shadcn/ui (new-york style, zinc base), Lucide icons, react-markdown + rehype-highlight, Vitest, Playwright.
 - **Server**: Python 3.13, FastAPI + Uvicorn, SQLAlchemy 2.0 (`DeclarativeBase`, `Mapped`/`mapped_column`), Pydantic 2, PostgreSQL via psycopg2, bcrypt for auth, pytest, uv, ruff, basedpyright.
 
 ## Commands
@@ -32,6 +32,7 @@ Client (from `gnosis-client/`):
 - `yarn dev` — Vite dev server with HMR on port 4003
 - `yarn build` — `vite build && tsc` (type-check is the lint gate; no separate linter)
 - `yarn test` / `yarn test path/to/file` — Vitest
+- `yarn e2e` — Playwright browser tests (Chromium). Builds the client, starts the server against the test database, and tests the built client it serves. Prerequisites: the test database is up (`docker compose up -d --wait` in `gnosis-server/`), the server port is free (set `GNOSIS_SERVER_PORT` when a dev server is running), and Chromium is installed once with `yarn playwright install chromium`.
 
 Server (from `gnosis-server/`; `PYTHONPATH=src` is required):
 - `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078
@@ -45,8 +46,8 @@ Each port has a default and an environment variable that overrides it, so a seco
 | Variable | Default | What it moves |
 |---|---|---|
 | `GNOSIS_CLIENT_PORT` | 4003 | The Vite dev server. It exits if the port is taken instead of picking another. |
-| `GNOSIS_SERVER_PORT` | 7078 | The server, and the target of the client's dev proxy. Set it for both `yarn dev` and the server. |
-| `GNOSIS_TEST_DB_PORT` | 2347 | The test database's host port, for both `docker compose` and pytest. |
+| `GNOSIS_SERVER_PORT` | 7078 | The server, and the target of the client's dev proxy. Set it for both `yarn dev` and the server. `yarn e2e` starts its own server on it. |
+| `GNOSIS_TEST_DB_PORT` | 2347 | The test database's host port, for `docker compose`, pytest, and `yarn e2e`. |
 | `COMPOSE_PROJECT_NAME` | `gnosis-test` | The test database's compose project. A checkout with its own name gets its own container, built from its own `scripts/db_schema.sql`. |
 
 The dev database (port 5432, `GNOSIS_DB_PORT`) is shared by every checkout.
@@ -79,6 +80,7 @@ Conventions:
 - `hooks/` — one TanStack Query module per resource containing the resource's TS interfaces (mirrors of `api_schemas.py`, noted with a comment) and query/mutation hooks that invalidate queries in `onSuccess`. Requests go through `lib/api.ts`.
 - `lib/uiState.ts` — client-only view state (selected project, sort order, view mode, tag filter), persisted to localStorage.
 - Pure logic lives in plain modules with colocated Vitest tests (`noteFilters.ts`, `quickSwitcherMatch.ts`, `remarkGnosisLinks.ts`).
+- `e2e/` (beside `src/`) — Playwright tests of the client and server together in a browser. See `gnosis-client/CLAUDE.md`.
 - Dev proxy: Vite proxies `/api` → the server, **stripping the `/api` prefix**; in production the server serves the SPA directly.
 
 ## Keep in Sync
