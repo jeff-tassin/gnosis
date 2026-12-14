@@ -1,4 +1,5 @@
 import logging
+import os
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
@@ -91,4 +92,9 @@ async def serve_spa(full_path: str):
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=7078)
+    # GNOSIS_SERVER_PORT lets a second checkout (a git worktree) run its own
+    # server beside this one. The client's dev proxy reads the same variable
+    # (gnosis-client/vite.config.ts).
+    uvicorn.run(
+        app, host="0.0.0.0", port=int(os.environ.get("GNOSIS_SERVER_PORT", "7078"))
+    )

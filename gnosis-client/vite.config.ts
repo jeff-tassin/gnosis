@@ -5,6 +5,12 @@ import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import { fileURLToPath, URL } from 'node:url'
 
+// Both ports can be overridden so a second checkout (a git worktree) can run
+// beside this one. GNOSIS_SERVER_PORT is the same variable the server reads
+// (gnosis-server/src/main.py), so setting it once moves both ends of the proxy.
+const clientPort = Number(process.env.GNOSIS_CLIENT_PORT ?? 4003)
+const serverUrl = `http://localhost:${process.env.GNOSIS_SERVER_PORT ?? 7078}`
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
@@ -21,16 +27,20 @@ export default defineConfig({
     },
   },
   server: {
+    port: clientPort,
+    // Fail when the port is taken instead of silently moving to the next one,
+    // which would leave two checkouts guessing which app is on which port.
+    strictPort: true,
     proxy: {
-      // The gnosis-server runs on port 7078 and mounts its API under /api.
+      // The gnosis-server mounts its API under /api.
       // The proxy strips the /api prefix before forwarding.
       '/api': {
-        target: 'http://localhost:7078/api',
+        target: `${serverUrl}/api`,
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
       '/static': {
-        target: 'http://localhost:7078',
+        target: serverUrl,
         changeOrigin: true,
       },
     },
