@@ -2,11 +2,16 @@
 # database on 5432. Mirrors the service in .github/workflows/server-ci.yml.
 #
 #   docker compose up -d --wait        # start; schema + seed data load on boot
-#   PYTHONPATH=src uv run pytest       # conftest.py sets GNOSIS_DB_PORT=2347
+#   PYTHONPATH=src uv run pytest       # conftest.py points the server at it
 #   docker compose down                # stop and discard all data
 #
 # The data directory is a tmpfs, so every `up` after a `down` starts from a
 # fresh database built from scripts/db_schema.sql and scripts/seeders.sql.
+#
+# A second checkout (a git worktree) gets its own database, built from its own
+# schema file, by setting two variables for both commands above:
+#   COMPOSE_PROJECT_NAME   a name of its own (overrides `name:` below)
+#   GNOSIS_TEST_DB_PORT    a free host port (conftest.py reads it too)
 name: gnosis-test
 
 services:
@@ -17,9 +22,9 @@ services:
       POSTGRES_PASSWORD: pass
       POSTGRES_DB: gnosis
     ports:
-      # Host port 2347 so it never collides with the dev Postgres on 5432;
-      # GNOSIS_DB_PORT=2347 (set by conftest.py under pytest) points the server at it.
-      - "2347:5432"
+      # Host port 2347 by default so it never collides with the dev Postgres
+      # on 5432; conftest.py points the server at the same port under pytest.
+      - "${GNOSIS_TEST_DB_PORT:-2347}:5432"
     tmpfs:
       - /var/lib/postgresql/data
     configs:

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Status
 
-Gnosis is a personal knowledge manager modeled on [Obsidian](https://obsidian.md): markdown notes that link to each other with `[[wikilinks]]`, organized into projects, tagged with `#tags`, stored in PostgreSQL. It lives in two sibling projects — `gnosis-client/` and `gnosis-server/` (each with its own `CLAUDE.md`). The architecture, tech stack, and conventions are copied from the BJJ app at `/Users/jefftassin/dev/bjj-app`. Ports: client dev server 4003, server 7078, test database 2347.
+Gnosis is a personal knowledge manager modeled on [Obsidian](https://obsidian.md): markdown notes that link to each other with `[[wikilinks]]`, organized into projects, tagged with `#tags`, stored in PostgreSQL. It lives in two sibling projects — `gnosis-client/` and `gnosis-server/` (each with its own `CLAUDE.md`). The architecture, tech stack, and conventions are copied from the BJJ app at `/Users/jefftassin/dev/bjj-app`. Ports: client dev server 4003, server 7078, test database 2347 (each can be overridden — see Ports).
 
 ## Product Rules
 
@@ -37,6 +37,19 @@ Server (from `gnosis-server/`; `PYTHONPATH=src` is required):
 - `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078
 - `docker compose up -d --wait && PYTHONPATH=src uv run pytest` — integration tests against the throwaway test database
 - `uv run ruff check . && uv run ruff format --check . && uv run basedpyright` — static checks
+
+## Ports
+
+Each port has a default and an environment variable that overrides it, so a second checkout (a git worktree) can run the app and the tests beside the first:
+
+| Variable | Default | What it moves |
+|---|---|---|
+| `GNOSIS_CLIENT_PORT` | 4003 | The Vite dev server. It exits if the port is taken instead of picking another. |
+| `GNOSIS_SERVER_PORT` | 7078 | The server, and the target of the client's dev proxy. Set it for both `yarn dev` and the server. |
+| `GNOSIS_TEST_DB_PORT` | 2347 | The test database's host port, for both `docker compose` and pytest. |
+| `COMPOSE_PROJECT_NAME` | `gnosis-test` | The test database's compose project. A checkout with its own name gets its own container, built from its own `scripts/db_schema.sql`. |
+
+The dev database (port 5432, `GNOSIS_DB_PORT`) is shared by every checkout.
 
 ## Database
 

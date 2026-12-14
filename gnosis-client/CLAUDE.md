@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Build & Development Commands
 
 ```bash
-yarn dev                    # Start dev server on port 4003 with Vite HMR
+yarn dev                    # Start dev server on port 4003 with Vite HMR (override with GNOSIS_CLIENT_PORT)
 yarn build                  # Build for production (vite build + tsc type-check)
 yarn preview                # Preview production build locally
 yarn test                   # Run all tests with Vitest
@@ -94,7 +94,8 @@ with TanStack ecosystem tools that talks to the FastAPI `gnosis-server`. See
 
 ## Server API Integration
 
-The client connects to the FastAPI `gnosis-server` at `http://localhost:7078`.
+The client connects to the FastAPI `gnosis-server` at `http://localhost:7078`
+(the port follows `GNOSIS_SERVER_PORT`, the variable the server itself reads).
 The server mounts all routes under an `/api` prefix. Vite proxies `/api/*`
 requests to the server (stripping the `/api` prefix before forwarding).
 

@@ -100,7 +100,7 @@ PostgreSQL DDL with indexes on common query columns.
 
 ## Running
 
-- `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078
+- `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078 (override with `GNOSIS_SERVER_PORT`)
 - Serves the built SPA from the sibling `../gnosis-client/dist` directory in production.
 - `PYTHONPATH=src uv run python src/create_user.py <username>` — create a user (there is no sign-up page).
 
@@ -112,5 +112,5 @@ PostgreSQL DDL with indexes on common query columns.
 ## Pytest
 - All integration test file names should end with _integration_test.py
 - All integration tests for a module should reside in the same folder as the module they are testing
-- Tests run against the throwaway test database from `docker-compose.yml` on port 2347, not the dev database: `conftest.py` defaults `GNOSIS_DB_PORT` to 2347. Start it with `docker compose up -d --wait` before running pytest.
+- Tests run against the throwaway test database from `docker-compose.yml` on port 2347, not the dev database: `conftest.py` defaults `GNOSIS_DB_PORT` to 2347. To run a second test database beside it (another checkout), set `GNOSIS_TEST_DB_PORT` and `COMPOSE_PROJECT_NAME` for both `docker compose` and pytest. Start it with `docker compose up -d --wait` before running pytest.
 - Shared test helpers live in `src/routes/test_helpers.py`. Tests create uniquely named data and clean up after themselves.
