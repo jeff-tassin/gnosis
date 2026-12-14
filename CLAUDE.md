@@ -12,7 +12,7 @@ Gnosis is a personal knowledge manager modeled on [Obsidian](https://obsidian.md
 - **Titles** identify notes and are unique per user, case-insensitively, across all of the user's projects (`idx_notes_user_lower_title`). Titles may not contain `[`, `]`, `|`, or line breaks.
 - **Wikilinks**: `[[Title]]` or `[[Title|alias]]`, resolved case-insensitively by title. Following an unresolved link creates the note (in the linking note's project).
 - **Projects** group notes; every note belongs to exactly one. The sidebar always shows one project (its dropdown sets it); opening a note switches the sidebar to that note's project. A project that still has notes cannot be deleted.
-- **Save versions**: every note has a version that changes on each save. A save states the version it was based on; the server rejects a save based on any other version (409) and leaves the note unchanged, so two tabs or devices cannot silently overwrite each other. Viewing a note does not change its version.
+- **Save versions**: every note has a version that changes on each save. A save states the version it was based on; the server rejects a save based on any other version (409) and leaves the note unchanged, so two tabs or devices cannot silently overwrite each other. Viewing a note does not change its version. After a rejected save the client stops saving that note and shows two choices: **Keep mine** (the browser's text overwrites the server's note) or **Reload** (the unsaved edits are discarded and the server's note is loaded). Saving resumes after the choice.
 - **Ownership**: notes, projects, and tags belong to the user who created them. No user can see or learn of another user's data — every query is scoped by `user_id`, and cross-user access answers 404.
 - **Tags** follow Obsidian's rules: `#tag` at the start of the text or after whitespace; letters, digits, `_`, `-`, with `/` for nesting (`#inbox/to-read`); at least one non-numeric character; case-insensitive; ignored inside code. They are derived from note text on every save — there is no separate tag editing. Filtering by `inbox` also matches `inbox/to-read`.
 - **Quick switcher** (Ctrl/Cmd+O): find a note by title across all projects (fuzzy), search by tag with a leading `#`, or create a note from the typed title.
@@ -71,6 +71,7 @@ Conventions:
 ## Keep in Sync
 
 - The tag syntax is implemented twice: `NoteService._TAG_PATTERN` (server, decides what is stored) and `TOKEN_RE` in `remarkGnosisLinks.ts` (client, decides what is rendered as a tag).
+- The text of the stale-save 409, which is how the client tells it from the duplicate-title 409: `STALE_VERSION_DETAIL` in `gnosis-server/src/routes/notes.py` and in `gnosis-client/src/hooks/useNotes.ts`.
 - `gnosis-server/docker-compose.yml` and the Postgres service in `.github/workflows/server-ci.yml`.
 
 ## Docs vs. Specs

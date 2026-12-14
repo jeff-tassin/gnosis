@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
-import { apiFetch } from '@/lib/api'
+import { ApiError, apiFetch } from '@/lib/api'
+import { createNoteSaveQueue } from '@/lib/noteSaveQueue'
 
 // Mirrors NoteSummaryResponse in ../gnosis-server/src/routes/api_schemas.py:
 // a note without its text. tags have no leading '#'.
@@ -15,9 +16,11 @@ export interface NoteSummaryResponse {
   updated_at: string | null
 }
 
-// Mirrors NoteResponse: the summary plus the markdown text.
+// Mirrors NoteResponse: the summary plus the markdown text and the save
+// version, which changes on every save and is sent back with the next one.
 export interface NoteResponse extends NoteSummaryResponse {
   note: string
+  version: number
 }
 
 // Mirrors NoteCreate (note optional so a wikilink can create a note from
@@ -28,11 +31,28 @@ export interface NoteCreateInput {
   project_id: number
 }
 
-// Mirrors NoteUpdate
+// Mirrors NoteUpdate. version is the NoteResponse.version the save is based
+// on; the server rejects a save based on any other version than the current.
 export interface NoteUpdateInput {
   title: string
   note: string
   project_id: number
+  version: number
+}
+
+// Mirrors STALE_VERSION_DETAIL in ../gnosis-server/src/routes/notes.py: the
+// detail of the 409 for a save based on an old version. The duplicate-title
+// 409 has a different text.
+const STALE_VERSION_DETAIL = 'The note has changed since this version was loaded'
+
+// True when a save was rejected because the note has been saved elsewhere
+// (another tab or device, or the server itself) since its version was loaded.
+export function isSaveConflict(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 409 &&
+    error.message === STALE_VERSION_DETAIL
+  )
 }
 
 export const noteKeys = {
@@ -69,6 +89,9 @@ function updateNote(
   })
 }
 
+// One note's saves go out one at a time (see lib/noteSaveQueue.ts).
+const queueNoteSave = createNoteSaveQueue(updateNote)
+
 function deleteNote(noteId: number): Promise<void> {
   return apiFetch(`/notes/${noteId}`, {
     method: 'DELETE',
@@ -96,6 +119,19 @@ export function useNote(noteId: number) {
   return useQuery({
     queryKey: noteKeys.detail(noteId),
     queryFn: () => fetchNote(noteId),
+  })
+}
+
+// Loads the note as the server has it now, bypassing and refreshing the
+// cache. Used to resolve a save conflict.
+export function fetchLatestNote(
+  queryClient: QueryClient,
+  noteId: number,
+): Promise<NoteResponse> {
+  return queryClient.fetchQuery({
+    queryKey: noteKeys.detail(noteId),
+    queryFn: () => fetchNote(noteId),
+    staleTime: 0,
   })
 }
 
@@ -136,7 +172,7 @@ export function useUpdateNote() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ noteId, data }: { noteId: number; data: NoteUpdateInput }) =>
-      updateNote(noteId, data),
+      queueNoteSave(noteId, data),
     // Defined here rather than per mutate() call so it still runs for a save
     // flushed while the note view unmounts.
     onSuccess: (note) => {
