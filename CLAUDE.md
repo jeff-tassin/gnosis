@@ -103,6 +103,16 @@ Conventions:
 - **Files in `docs/specs/` describe planned behavior, not current behavior.** Never treat them as a description of the app. Current behavior is documented in the CLAUDE.md files and `docs/design/`.
 - A PR that changes behavior updates the current docs in the same PR. The last PR of an epic deletes its spec. See `docs/README.md`.
 
+## Starting an Issue
+
+Each issue is worked on in its own worktree, made with `scripts/wt`. The main checkout stays on `main`.
+
+1. Get the issue's branch name from Linear (`gitBranchName`, such as `jtassin/gno-11-add-scriptswt`). If `scripts/wt list` already shows a worktree for the issue, skip to step 3.
+2. Run `scripts/wt new <branch>`. It is done when it prints `Ready.` If only the dependency install failed, the worktree exists: fix the cause and run the failed install in it.
+3. Move the session into the worktree: in Claude Code, call `EnterWorktree` with `path` set to the path that `wt` printed. (Its `name` option makes a worktree without a port slot.) Make every edit and run every command there.
+
+After the issue's PR merges, return to the main checkout and run `scripts/wt rm <name>`. If it refuses, report the reason: `--force` discards work, so use it only when the user says to.
+
 ## Issue Tracking
 
 Work is tracked in **Linear** (issues are `GNO-<n>`). Beads (`bd`) is no longer used; older commits and branches carry its ids (`gnosis-<id>`).
