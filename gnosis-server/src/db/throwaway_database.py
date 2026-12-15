@@ -20,9 +20,11 @@ import psycopg2
 from psycopg2 import sql
 from psycopg2.extensions import connection as Connection
 
+from ports import get_port
+
 _SERVER_ROOT = Path(__file__).resolve().parents[2]
 _COMPOSE_FILE = _SERVER_ROOT / "docker-compose.yml"
-_DEFAULT_PORT = "2347"
+_DEFAULT_PORT = 2347
 
 # gnosis_test_<creation time, Unix seconds>_<random hex>. Leftovers are found and
 # dated by this name. gnosis-client/e2e/server.ts builds names the same way.
@@ -36,7 +38,7 @@ def use_test_server() -> None:
     Deliberately replaces any GNOSIS_DB_PORT already set: that one names the
     database the app uses.
     """
-    os.environ["GNOSIS_DB_PORT"] = _port()
+    os.environ["GNOSIS_DB_PORT"] = str(_port())
 
 
 def new_name() -> str:
@@ -75,8 +77,8 @@ def drop(name: str) -> None:
         _execute(admin, "DROP DATABASE IF EXISTS {} WITH (FORCE)", name)
 
 
-def _port() -> str:
-    return os.environ.get("GNOSIS_TEST_DB_PORT", _DEFAULT_PORT)
+def _port() -> int:
+    return get_port("GNOSIS_TEST_DB_PORT", _DEFAULT_PORT)
 
 
 @contextmanager
@@ -138,9 +140,14 @@ def _ensure_container() -> None:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if _is_up():
             return
-        if _port() != _DEFAULT_PORT and "COMPOSE_PROJECT_NAME" not in os.environ:
-            # Compose would move the default project's container to this port,
-            # under any test run that is using it.
+        port_is_overridden = os.environ.get("GNOSIS_TEST_DB_PORT") not in (
+            None,
+            "",
+            str(_DEFAULT_PORT),
+        )
+        if port_is_overridden and "COMPOSE_PROJECT_NAME" not in os.environ:
+            # Compose would move this checkout's container to the other port,
+            # under any test run that is using it. (A port slot sets both.)
             raise OSError(
                 "GNOSIS_TEST_DB_PORT is set without COMPOSE_PROJECT_NAME."
                 " Set both to run a second test database."

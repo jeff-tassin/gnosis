@@ -63,6 +63,8 @@ docker compose down
   schema change needs no extra step, and runs can overlap.
 - **Killed runs.** A run that is killed leaves its database behind. Later runs
   drop such databases once they are a day old.
+- **Git worktrees.** Each uses its own container and port, reserved by
+  `scripts/wt`.
 - **Another port.** Set `GNOSIS_TEST_DB_PORT` and `COMPOSE_PROJECT_NAME`
   together. `GNOSIS_DB_PORT` is the app's database and has no effect on tests.
 - **CI.** `.github/workflows/server-ci.yml` defines an equivalent Postgres

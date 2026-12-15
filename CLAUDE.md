@@ -43,7 +43,7 @@ Every run of pytest or `yarn e2e` creates its own database in the throwaway test
 
 ## Ports
 
-Each port has a default and an environment variable that overrides it, so a second checkout (a git worktree) can run the app and the tests beside the first:
+The main checkout uses the default ports. A git worktree reserves a **port slot**, a number N from 1 to 20 that adds 10 × N to every default, so worktrees can run the app and the tests at the same time:
 
 | Variable | Default | What it moves |
 |---|---|---|
@@ -51,7 +51,11 @@ Each port has a default and an environment variable that overrides it, so a seco
 | `GNOSIS_SERVER_PORT` | 7078 | The server, and the target of the client's dev proxy. Set it for both `yarn dev` and the server. |
 | `GNOSIS_E2E_SERVER_PORT` | 7079 | The server that `yarn e2e` starts. |
 | `GNOSIS_TEST_DB_PORT` | 2347 | The test database's host port, for `docker compose`, pytest, and `yarn e2e`. Set it together with `COMPOSE_PROJECT_NAME`. |
-| `COMPOSE_PROJECT_NAME` | `gnosis-test` | The test database's compose project. A checkout with its own name gets its own container, built from its own `scripts/db_schema.sql`. |
+| `COMPOSE_PROJECT_NAME` | `gnosis-test` | The test database's compose project. Slot N uses `gnosis-test-N`, so each worktree has its own container. |
+
+- `scripts/wt` manages worktrees: `new <branch>` creates one in `../gnosis-wt/` with a slot and its dependencies installed, `rm <name>` removes one with its container and local branch, and `list` shows them all. See `scripts/wt --help`.
+- The slot is recorded in the worktree's untracked `gnosis-server/.env` and is freed when the worktree is removed. The server, pytest, `yarn dev`, `yarn e2e` and `docker compose` read it from there. An environment variable wins over it.
+- In a worktree without a slot (made with `git worktree add` or another tool), those commands refuse to run. Run `scripts/wt init` in it first. `docker compose` cannot refuse: there it would replace the main checkout's test container.
 
 The dev database (port 5432, `GNOSIS_DB_PORT`) is shared by every checkout.
 
@@ -90,6 +94,7 @@ Conventions:
 
 - The tag syntax is implemented twice: `NoteService._TAG_PATTERN` (server, decides what is stored) and `TOKEN_RE` in `remarkGnosisLinks.ts` (client, decides what is rendered as a tag).
 - The text of the stale-save 409, which is how the client tells it from the duplicate-title 409: `STALE_VERSION_DETAIL` in `gnosis-server/src/routes/notes.py` and in `gnosis-client/src/hooks/useNotes.ts`.
+- How a checkout finds its ports: `get_port()` in `gnosis-server/src/ports.py` and `getPort()` in `gnosis-client/ports.ts`. The default ports are also in `scripts/wt` (`PORTS`).
 - The name format of a test run's database: `_NAME_PATTERN` in `gnosis-server/src/db/throwaway_database.py` and `databaseName()` in `gnosis-client/e2e/server.ts`.
 - `gnosis-server/docker-compose.yml` and the Postgres service in `.github/workflows/server-ci.yml`.
 

@@ -9,6 +9,8 @@ gnosis-client/e2e/test-results/
 gnosis-client/e2e/report/
 
 # gnosis-server
+# A worktree's reserved ports, written by scripts/wt
+gnosis-server/.env
 .venv/
 __pycache__/
 .pytest_cache/

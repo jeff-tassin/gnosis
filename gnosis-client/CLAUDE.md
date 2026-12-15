@@ -100,7 +100,7 @@ Vite dev server is involved, and the app can be running at the same time.
 
 Prerequisites:
 - Docker is running.
-- Port 7079 is free. Playwright never reuses a server that is already on the
+- Port 7079 is free (in a git worktree, its port slot's port). Playwright never reuses a server that is already on the
   port; it fails instead. For a second run beside the first, set
   `GNOSIS_E2E_SERVER_PORT`.
 - Chromium is installed, once: `yarn playwright install chromium`.
@@ -134,7 +134,8 @@ Writing tests:
 ## Server API Integration
 
 The client connects to the FastAPI `gnosis-server` at `http://localhost:7078`
-(the port follows `GNOSIS_SERVER_PORT`, the variable the server itself reads).
+(in a git worktree, the port comes from its port slot; see `ports.ts` and
+Ports in `../CLAUDE.md`).
 The server mounts all routes under an `/api` prefix. Vite proxies `/api/*`
 requests to the server (stripping the `/api` prefix before forwarding).
 
