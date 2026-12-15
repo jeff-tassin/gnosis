@@ -12,7 +12,7 @@
 - Port: 5432 (override with `GNOSIS_DB_PORT`)
 - Username: postgres
 - Password: pass
-- Database: gnosis
+- Database: gnosis (override with `GNOSIS_DB_NAME`)
 - Schema: gnosis
 
 ### Python
@@ -103,7 +103,7 @@ PostgreSQL DDL with indexes on common query columns.
 - `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078 (override with `GNOSIS_SERVER_PORT`)
 - Serves the built SPA from the sibling `../gnosis-client/dist` directory in production.
 - `PYTHONPATH=src uv run python src/create_user.py <username>` — create a user (there is no sign-up page).
-- `src/e2e_user.py` creates and removes the users of the client's browser tests (`gnosis-client/e2e`). It uses the test database, like pytest.
+- `src/e2e_server.py` is the server for the client's browser tests (`gnosis-client/e2e`). Playwright starts it; it creates the run's database and drops it when stopped. `src/e2e_user.py` creates and removes the tests' users in that database.
 
 ## Type Checking
 
@@ -113,5 +113,6 @@ PostgreSQL DDL with indexes on common query columns.
 ## Pytest
 - All integration test file names should end with _integration_test.py
 - All integration tests for a module should reside in the same folder as the module they are testing
-- Tests run against the throwaway test database from `docker-compose.yml` on port 2347, not the dev database: `conftest.py` defaults `GNOSIS_DB_PORT` to 2347. To run a second test database beside it (another checkout), set `GNOSIS_TEST_DB_PORT` and `COMPOSE_PROJECT_NAME` for both `docker compose` and pytest. Start it with `docker compose up -d --wait` before running pytest.
+- Every run creates its own database in the test container (`docker-compose.yml`, port 2347) from the current `db_schema.sql` and `seeders.sql`, and drops it at the end. It never uses the dev database. `conftest.py` does this through `src/db/throwaway_database.py`, which also starts the container if it is not running and drops databases over a day old that killed runs left behind.
+- `GNOSIS_DB_PORT` has no effect on tests. To use another container (another checkout), set `GNOSIS_TEST_DB_PORT` and `COMPOSE_PROJECT_NAME` together.
 - Shared test helpers live in `src/routes/test_helpers.py`. Tests create uniquely named data and clean up after themselves.

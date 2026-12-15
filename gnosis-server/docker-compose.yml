@@ -1,17 +1,22 @@
 # Throwaway Postgres for running the test suite, separate from the dev
 # database on 5432. Mirrors the service in .github/workflows/server-ci.yml.
 #
-#   docker compose up -d --wait        # start; schema + seed data load on boot
-#   PYTHONPATH=src uv run pytest       # conftest.py points the server at it
+# pytest and `yarn e2e` start it when it is not running, and create a database
+# of their own in it for every run (src/db/throwaway_database.py). To do it by
+# hand:
+#
+#   docker compose up -d --wait        # start
 #   docker compose down                # stop and discard all data
 #
-# The data directory is a tmpfs, so every `up` after a `down` starts from a
-# fresh database built from scripts/db_schema.sql and scripts/seeders.sql.
+# It also has a standing `gnosis` database, built from scripts/db_schema.sql and
+# scripts/seeders.sql when the container is created. Only browser tests pointed
+# at a running app (E2E_BASE_URL) use it. The data directory is a tmpfs, so a
+# `down` and `up` rebuilds it, which it needs after a schema change.
 #
 # A second checkout (a git worktree) gets its own database, built from its own
-# schema file, by setting two variables for both commands above:
+# schema file, by setting two variables for these commands and the tests:
 #   COMPOSE_PROJECT_NAME   a name of its own (overrides `name:` below)
-#   GNOSIS_TEST_DB_PORT    a free host port (conftest.py reads it too)
+#   GNOSIS_TEST_DB_PORT    a free host port (the tests read it too)
 name: gnosis-test
 
 services:
@@ -23,7 +28,7 @@ services:
       POSTGRES_DB: gnosis
     ports:
       # Host port 2347 by default so it never collides with the dev Postgres
-      # on 5432; conftest.py points the server at the same port under pytest.
+      # on 5432; the tests read the same variable.
       - "${GNOSIS_TEST_DB_PORT:-2347}:5432"
     tmpfs:
       - /var/lib/postgresql/data

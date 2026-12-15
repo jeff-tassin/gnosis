@@ -41,25 +41,16 @@ uv run ruff check . && uv run ruff format --check . && uv run basedpyright
 
 ## Running the tests against the test database
 
-`docker-compose.yml` starts a throwaway Postgres 16 for the test suite, so
-tests don't touch the dev database. It listens on port **2347** (the dev
+The tests run in a throwaway Postgres 16 container (`docker-compose.yml`), so
+they don't touch the dev database. It listens on port **2347** (the dev
 database stays on 5432). Requires Docker.
-
-Start the database. `--wait` returns once the schema and seed data have
-loaded:
-
-```bash
-docker compose up -d --wait
-```
-
-Run the tests. `conftest.py` sets `GNOSIS_DB_PORT=2347` automatically, so
-pytest always uses the test database:
 
 ```bash
 PYTHONPATH=src uv run pytest
 ```
 
-Stop the database and discard its data:
+pytest starts the container if it isn't running, and leaves it running. To
+stop it and discard its data:
 
 ```bash
 docker compose down
@@ -67,12 +58,12 @@ docker compose down
 
 ### Notes
 
-- **Fresh every time.** The data lives in memory. Each `up` after a `down`
-  rebuilds the database from `scripts/db_schema.sql` and
-  `scripts/seeders.sql`, so run `down` then `up` to pick up a schema change.
-- **The test database must be running.** If it isn't, pytest fails with
-  "Cannot connect to the database at localhost:2347".
-- **Using another database.** An explicit `GNOSIS_DB_PORT` overrides the
-  default.
+- **Fresh every run.** Each run creates its own database from
+  `scripts/db_schema.sql` and `scripts/seeders.sql` and drops it at the end. A
+  schema change needs no extra step, and runs can overlap.
+- **Killed runs.** A run that is killed leaves its database behind. Later runs
+  drop such databases once they are a day old.
+- **Another port.** Set `GNOSIS_TEST_DB_PORT` and `COMPOSE_PROJECT_NAME`
+  together. `GNOSIS_DB_PORT` is the app's database and has no effect on tests.
 - **CI.** `.github/workflows/server-ci.yml` defines an equivalent Postgres
   service of its own; keep the two in sync when changing either.

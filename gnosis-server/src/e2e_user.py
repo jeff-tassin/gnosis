@@ -9,16 +9,12 @@ Run from the server project root:
 """
 
 import argparse
-import os
 import sys
-
-# Like conftest.py: the throwaway test database from docker-compose.yml, never
-# the dev database on 5432. Set before ConnectionManager reads GNOSIS_DB_PORT.
-os.environ.setdefault("GNOSIS_DB_PORT", os.environ.get("GNOSIS_TEST_DB_PORT", "2347"))
 
 from sqlalchemy import func, select
 
 from create_user import add_user
+from db import throwaway_database
 from db.connection_manager import ConnectionManager, get_gnosis_session
 from models.gnosis_model import UserModel
 from routes.test_helpers import delete_user
@@ -36,6 +32,9 @@ def main() -> int:
     delete.add_argument("username")
     args = parser.parse_args()
 
+    # The test container, never the dev database on 5432. GNOSIS_DB_NAME picks the
+    # run's database in it; without it, the standing `gnosis` database.
+    throwaway_database.use_test_server()
     ConnectionManager.initialize()
     with get_gnosis_session() as session:
         user_id = session.scalar(
