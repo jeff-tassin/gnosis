@@ -92,16 +92,17 @@ with TanStack ecosystem tools that talks to the FastAPI `gnosis-server`. See
 ### Browser tests (Playwright)
 
 `e2e/` holds tests that drive the client and the server together in Chromium.
-`yarn e2e` builds the client, then Playwright starts `gnosis-server` against
-the throwaway test database and tests the built client that server serves. No
-Vite dev server is involved.
+`yarn e2e` builds the client, then Playwright starts `gnosis-server` on port
+7079 and tests the built client that server serves. The server
+(`../gnosis-server/src/e2e_server.py`) creates a database for the run in the
+test container, starting the container if needed, and drops it at the end. No
+Vite dev server is involved, and the app can be running at the same time.
 
 Prerequisites:
-- The test database is up: `docker compose up -d --wait` in `../gnosis-server`.
-- The server port (`GNOSIS_SERVER_PORT`, default 7078) is free. Playwright
-  never reuses a server that is already on the port, because it may be a dev
-  server on the dev database; it fails instead. With a dev server running, run
-  `GNOSIS_SERVER_PORT=7178 yarn e2e`.
+- Docker is running.
+- Port 7079 is free. Playwright never reuses a server that is already on the
+  port; it fails instead. For a second run beside the first, set
+  `GNOSIS_E2E_SERVER_PORT`.
 - Chromium is installed, once: `yarn playwright install chromium`.
 
 Writing tests:
@@ -112,12 +113,14 @@ Writing tests:
   depend on seed data or on each other.
 - The `loggedInPage` fixture is a page already logged in as that user.
 - Users are created by `../gnosis-server/src/e2e_user.py`, which writes to
-  the test database.
+  the run's database.
 - `playwright test` alone tests the last build; rebuild after changing `src/`.
 - `E2E_BASE_URL=http://localhost:4003 yarn playwright test` points the tests
   at an app that is already running (a Vite dev server), and Playwright starts
-  no server. The server behind that app must use the test database
-  (`GNOSIS_DB_PORT=2347`), or logins fail: the test users exist only there.
+  no server. The server behind that app must use the standing `gnosis` database
+  in the test container (`GNOSIS_DB_PORT=2347`), or logins fail: the test users
+  exist only there. Start the container yourself (`docker compose up -d --wait`
+  in `../gnosis-server`), and recreate it after a schema change.
 - Reports and traces go to `e2e/report/` and `e2e/test-results/` (gitignored).
   `yarn playwright show-report e2e/report` opens the last report.
 - Vitest ignores `e2e/` (`test.exclude` in `vite.config.ts`); `yarn build`

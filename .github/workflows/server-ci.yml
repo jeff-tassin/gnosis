@@ -44,11 +44,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     services:
-      # The server connects as postgres:pass@localhost/gnosis
-      # (src/db/connection_manager.py), so the service mirrors that. It is
-      # published on host port 2347, not 5432, so a local run (act) doesn't
-      # collide with a dev Postgres; conftest.py defaults GNOSIS_DB_PORT to
-      # 2347 under pytest, which points the server at it. Keep in sync with
+      # pytest creates its own database in this server and loads the schema
+      # into it (gnosis-server/src/db/throwaway_database.py). Published on host
+      # port 2347, where the tests look for it and where a local run (act)
+      # doesn't collide with a dev Postgres. Keep in sync with
       # gnosis-server/docker-compose.yml.
       postgres:
         image: postgres:16
@@ -64,16 +63,6 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
-
-      - name: Load schema and seed data
-        env:
-          PGPASSWORD: pass
-        run: |
-          psql="psql -h localhost -p 2347 -U postgres -d gnosis -v ON_ERROR_STOP=1 -q"
-          # db_schema.sql assumes the gnosis schema already exists.
-          $psql -c "CREATE SCHEMA gnosis"
-          $psql -f scripts/db_schema.sql
-          $psql -f scripts/seeders.sql
 
       - uses: astral-sh/setup-uv@v7
         with:

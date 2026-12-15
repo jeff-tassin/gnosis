@@ -1,10 +1,25 @@
 import os
 
-# Tests run against the throwaway test database from docker-compose.yml, never
-# the dev database on 5432. Its host port is 2347 unless GNOSIS_TEST_DB_PORT
-# says otherwise — the same variable docker-compose.yml publishes the port
-# under, so a second checkout (a git worktree) sets it once for both. Set here,
-# at conftest import, because ConnectionManager reads GNOSIS_DB_PORT when the
-# test modules import the server. setdefault so an explicit GNOSIS_DB_PORT in
-# the environment still wins.
-os.environ.setdefault("GNOSIS_DB_PORT", os.environ.get("GNOSIS_TEST_DB_PORT", "2347"))
+import pytest
+
+from db import throwaway_database
+
+# Every run gets its own database in the test container, never the dev database
+# on 5432 (see src/db/throwaway_database.py). It is created before collection,
+# because ConnectionManager connects when the test modules import the server.
+
+_database = pytest.StashKey[str]()
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    name = throwaway_database.new_name()
+    throwaway_database.use_test_server()
+    throwaway_database.create(name)
+    os.environ["GNOSIS_DB_NAME"] = name
+    session.config.stash[_database] = name
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    name = session.config.stash.get(_database, None)
+    if name is not None:
+        throwaway_database.drop(name)

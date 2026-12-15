@@ -32,12 +32,14 @@ Client (from `gnosis-client/`):
 - `yarn dev` — Vite dev server with HMR on port 4003
 - `yarn build` — `vite build && tsc` (type-check is the lint gate; no separate linter)
 - `yarn test` / `yarn test path/to/file` — Vitest
-- `yarn e2e` — Playwright browser tests (Chromium). Builds the client, starts the server against the test database, and tests the built client it serves. Prerequisites: the test database is up (`docker compose up -d --wait` in `gnosis-server/`), the server port is free (set `GNOSIS_SERVER_PORT` when a dev server is running), and Chromium is installed once with `yarn playwright install chromium`.
+- `yarn e2e` — Playwright browser tests (Chromium). Builds the client, starts a server for the run on port 7079, and tests the built client it serves. It can run while the app is running. Prerequisites: Docker is running, and Chromium is installed once with `yarn playwright install chromium`.
 
 Server (from `gnosis-server/`; `PYTHONPATH=src` is required):
 - `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078
-- `docker compose up -d --wait && PYTHONPATH=src uv run pytest` — integration tests against the throwaway test database
+- `PYTHONPATH=src uv run pytest` — integration tests. Docker must be running.
 - `uv run ruff check . && uv run ruff format --check . && uv run basedpyright` — static checks
+
+Every run of pytest or `yarn e2e` creates its own database in the throwaway test container from the current `db_schema.sql`, and drops it at the end. Both start the container if it is not running.
 
 ## Ports
 
@@ -46,8 +48,9 @@ Each port has a default and an environment variable that overrides it, so a seco
 | Variable | Default | What it moves |
 |---|---|---|
 | `GNOSIS_CLIENT_PORT` | 4003 | The Vite dev server. It exits if the port is taken instead of picking another. |
-| `GNOSIS_SERVER_PORT` | 7078 | The server, and the target of the client's dev proxy. Set it for both `yarn dev` and the server. `yarn e2e` starts its own server on it. |
-| `GNOSIS_TEST_DB_PORT` | 2347 | The test database's host port, for `docker compose`, pytest, and `yarn e2e`. |
+| `GNOSIS_SERVER_PORT` | 7078 | The server, and the target of the client's dev proxy. Set it for both `yarn dev` and the server. |
+| `GNOSIS_E2E_SERVER_PORT` | 7079 | The server that `yarn e2e` starts. |
+| `GNOSIS_TEST_DB_PORT` | 2347 | The test database's host port, for `docker compose`, pytest, and `yarn e2e`. Set it together with `COMPOSE_PROJECT_NAME`. |
 | `COMPOSE_PROJECT_NAME` | `gnosis-test` | The test database's compose project. A checkout with its own name gets its own container, built from its own `scripts/db_schema.sql`. |
 
 The dev database (port 5432, `GNOSIS_DB_PORT`) is shared by every checkout.
@@ -87,6 +90,7 @@ Conventions:
 
 - The tag syntax is implemented twice: `NoteService._TAG_PATTERN` (server, decides what is stored) and `TOKEN_RE` in `remarkGnosisLinks.ts` (client, decides what is rendered as a tag).
 - The text of the stale-save 409, which is how the client tells it from the duplicate-title 409: `STALE_VERSION_DETAIL` in `gnosis-server/src/routes/notes.py` and in `gnosis-client/src/hooks/useNotes.ts`.
+- The name format of a test run's database: `_NAME_PATTERN` in `gnosis-server/src/db/throwaway_database.py` and `databaseName()` in `gnosis-client/e2e/server.ts`.
 - `gnosis-server/docker-compose.yml` and the Postgres service in `.github/workflows/server-ci.yml`.
 
 ## Docs vs. Specs
