@@ -8,35 +8,39 @@ never mistaken for a description of the app.
 | **Current docs** | `CLAUDE.md`, `gnosis-client/CLAUDE.md`, `gnosis-server/CLAUDE.md`, `docs/design/` | The app as it is on `main` | Permanent. Updated in the same PR as the code they describe |
 | **Specs** | `docs/specs/` | Planned behavior that is not built yet | Temporary. Deleted when their epic ships |
 
-Work itself (tasks, decisions, progress) is tracked in beads (`bd`), not in
-either kind of doc.
+Work itself (tasks, decisions, progress) is tracked in Linear, not in either
+kind of doc.
 
 ## Specs
 
-- One file per beads epic, named after it: `docs/specs/<epic>.md`.
+- One file per epic, named after it: `docs/specs/<epic>.md`. An epic is a
+  Linear issue whose sub-issues are its features and tasks.
 - Each starts with a status line:
 
   ```markdown
-  Status: draft | approved | in progress · Epic: <bead id> · PR: <link> · Figma: <link>
+  Status: draft | approved | in progress · Epic: GNO-<n> · PR: <link> · Figma: <link>
   ```
 
 - A spec holds requirements, a visual spec and decisions. It holds no to-do
-  list, because the task beads are the to-do list.
-- Each open question is a `decision` bead. When one is answered, the question in
-  the spec is replaced with the decision and its reason.
+  list, because the epic's sub-issues are the to-do list.
+- Each open question is an issue under the epic. When one is answered, the
+  question in the spec is replaced with the decision and its reason.
 
 ## Lifecycle
 
 1. **Propose:** write the spec (`draft`) and open a PR. Create the epic and its
-   features in beads.
-2. **Decide:** answer the `decision` beads and record each answer in the spec.
+   features in Linear.
+2. **Decide:** answer the open questions and record each answer in the spec.
    Then mark it `approved`.
-3. **Plan:** create task beads that cite the spec's requirement IDs, and add
-   their dependencies.
+3. **Plan:** create the task issues under the epic's features, and add their
+   dependencies. Each task's description ends with a `Spec:` line naming the
+   requirements it covers (`Spec: docs/specs/<epic>.md: V1, V3-V5`); the epic
+   and its features name the path alone. `scripts/spec-status` then shows the
+   status of every requirement.
 4. **Build:** mark the spec `in progress`. Each task's PR also updates the
    current docs for the behavior it ships.
 5. **Finish:** the last task's PR deletes the spec. Any lasting visual reference
-   moves to `docs/design/`. Close the epic (`bd epic close-eligible`).
+   moves to `docs/design/`. Close the epic.
 
 A spec that has stayed in `draft` for weeks should be finished, or its epic
-deferred (`bd defer`), rather than left in the repo.
+canceled, rather than left in the repo.
