@@ -13,10 +13,3 @@ gnosis-client/e2e/report/
 __pycache__/
 .pytest_cache/
 .ruff_cache/
-
-# Beads / Dolt files (added by bd init)
-.dolt/
-*.db
-.beads-credential-key
-.beads/proxieddb/
-*.gate.lock*

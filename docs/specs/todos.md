@@ -1,4 +1,4 @@
-Status: in progress · Epic: gnosis-1m1 · PR: https://github.com/jeff-tassin/gnosis/pull/11 · Figma: none
+Status: in progress · Epic: GNO-28 · PR: https://github.com/jeff-tassin/gnosis/pull/11 · Figma: none
 
 # Todos
 
