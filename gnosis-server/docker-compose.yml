@@ -13,8 +13,9 @@
 # at a running app (E2E_BASE_URL) use it. The data directory is a tmpfs, so a
 # `down` and `up` rebuilds it, which it needs after a schema change.
 #
-# A second checkout (a git worktree) gets its own database, built from its own
-# schema file, by setting two variables for these commands and the tests:
+# A git worktree gets its own container: scripts/wt writes these two variables to
+# the .env file beside this one, where Compose and the tests find them. Setting
+# them in the environment overrides it; set both:
 #   COMPOSE_PROJECT_NAME   a name of its own (overrides `name:` below)
 #   GNOSIS_TEST_DB_PORT    a free host port (the tests read it too)
 name: gnosis-test

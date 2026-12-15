@@ -100,7 +100,7 @@ PostgreSQL DDL with indexes on common query columns.
 
 ## Running
 
-- `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078 (override with `GNOSIS_SERVER_PORT`)
+- `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078. In a git worktree the port comes from its port slot (`src/ports.py`; see Ports in `../CLAUDE.md`). `GNOSIS_SERVER_PORT` overrides both.
 - Serves the built SPA from the sibling `../gnosis-client/dist` directory in production.
 - `PYTHONPATH=src uv run python src/create_user.py <username>` — create a user (there is no sign-up page).
 - `src/e2e_server.py` is the server for the client's browser tests (`gnosis-client/e2e`). Playwright starts it; it creates the run's database and drops it when stopped. `src/e2e_user.py` creates and removes the tests' users in that database.
@@ -114,5 +114,5 @@ PostgreSQL DDL with indexes on common query columns.
 - All integration test file names should end with _integration_test.py
 - All integration tests for a module should reside in the same folder as the module they are testing
 - Every run creates its own database in the test container (`docker-compose.yml`, port 2347) from the current `db_schema.sql` and `seeders.sql`, and drops it at the end. It never uses the dev database. `conftest.py` does this through `src/db/throwaway_database.py`, which also starts the container if it is not running and drops databases over a day old that killed runs left behind.
-- `GNOSIS_DB_PORT` has no effect on tests. To use another container (another checkout), set `GNOSIS_TEST_DB_PORT` and `COMPOSE_PROJECT_NAME` together.
+- `GNOSIS_DB_PORT` has no effect on tests. A git worktree uses its own container, from its port slot. To choose another by hand, set `GNOSIS_TEST_DB_PORT` and `COMPOSE_PROJECT_NAME` together.
 - Shared test helpers live in `src/routes/test_helpers.py`. Tests create uniquely named data and clean up after themselves.

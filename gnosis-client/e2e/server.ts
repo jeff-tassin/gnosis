@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
+import { getPort } from '../ports'
+
 // How the browser tests reach gnosis-server: the directory its commands run
 // in and the environment that points them at the test database.
 
@@ -13,9 +15,9 @@ export const externalBaseUrl = process.env.E2E_BASE_URL
 
 // Not the dev server's port (GNOSIS_SERVER_PORT, 7078), so the tests can run
 // while the app is running.
-export const serverPort = process.env.GNOSIS_E2E_SERVER_PORT ?? '7079'
+export const serverPort = getPort('GNOSIS_E2E_SERVER_PORT', 7079)
 // The same variable docker-compose.yml reads.
-const testDbPort = process.env.GNOSIS_TEST_DB_PORT ?? '2347'
+const testDbPort = getPort('GNOSIS_TEST_DB_PORT', 2347)
 
 // Every run has its own database, which e2e_server.py creates and drops. The
 // name is chosen once, in Playwright's main process; its workers load this file
@@ -30,8 +32,8 @@ function databaseName(): string {
 
 export const serverEnv = {
   PYTHONPATH: 'src',
-  GNOSIS_SERVER_PORT: serverPort,
+  GNOSIS_SERVER_PORT: String(serverPort),
   // The test database, never the dev database on 5432.
-  GNOSIS_DB_PORT: testDbPort,
+  GNOSIS_DB_PORT: String(testDbPort),
   GNOSIS_DB_NAME: databaseName(),
 }
