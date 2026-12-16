@@ -160,9 +160,7 @@ app's current look:
 - **Tables follow the standard design** in `gnosis-server/CLAUDE.md`:
   auto-incrementing `id`, `created_at`, `updated_at` with its trigger, in the
   `gnosis` schema.
-
-## Open implementation choices
-
-Not user-facing; settled by whoever builds the task.
-
-- How manual order positions are stored so that a drag rewrites few rows.
+- **Manual order positions are fractional** (`gnosis.todo_items.position`,
+  FLOAT8). A dragged item gets a position between its new neighbors', so a drag
+  rewrites one row. Only when no number is left between two neighbors must the
+  project's positions be renumbered.

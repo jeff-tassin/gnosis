@@ -1,15 +1,31 @@
 import re
+from collections import defaultdict, deque
+from dataclasses import dataclass
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from models.gnosis_model import NoteModel, NoteTagModel, TagModel
+from models.gnosis_model import (
+    NoteModel,
+    NoteTagModel,
+    ProjectModel,
+    TagModel,
+    TodoItemModel,
+)
+
+
+@dataclass(frozen=True)
+class TodoLineData:
+    """A line of note text that defines a todo item."""
+
+    line_number: int
+    title: str
 
 
 class NoteService:
-    """Note-related logic shared by the routes: tag parsing and the
-    note → tag association derived from note text."""
+    """Note-related logic shared by the routes: parsing tags and
+    todo items out of note text, and storing what was parsed."""
 
     # A tag is '#' at the start of the text or after whitespace, followed by
     # letters, digits, underscores, or hyphens, with '/' separating nested
@@ -18,20 +34,30 @@ class NoteService:
     _TAG_PATTERN = re.compile(r"(?<!\S)#([\w-]+(?:/[\w-]+)*)")
 
     # Fenced code blocks (``` or ~~~, closed by a fence of the same kind or the
-    # end of the text) and inline code spans. Tags are not recognized in code.
+    # end of the text) and inline code spans. Tags and todo items are not
+    # recognized in code.
     _FENCED_CODE_PATTERN = re.compile(
         r"^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)",
         re.MULTILINE | re.DOTALL,
     )
     _INLINE_CODE_PATTERN = re.compile(r"(`+)(?!`).+?(?<!`)\1(?!`)", re.DOTALL)
 
+    # A todo item is a line whose first text is exactly '#todo', then at least
+    # one space, then the title.
+    _TODO_PATTERN = re.compile(r"^ *(#todo) (.*)$", re.MULTILINE)
+
     MAX_TAG_LENGTH = 128
 
     @staticmethod
-    def strip_code(text: str) -> str:
-        """The text with fenced code blocks and inline code spans removed."""
-        text = NoteService._FENCED_CODE_PATTERN.sub("\n", text)
-        return NoteService._INLINE_CODE_PATTERN.sub(" ", text)
+    def blank_code(text: str) -> str:
+        """The text with fenced code blocks and inline code spans overwritten by
+        spaces. Every other character, and every line break, keeps its place."""
+
+        def blank(match: re.Match[str]) -> str:
+            return re.sub(r"[^\n]", " ", match.group())
+
+        text = NoteService._FENCED_CODE_PATTERN.sub(blank, text)
+        return NoteService._INLINE_CODE_PATTERN.sub(blank, text)
 
     @staticmethod
     def parse_tags(text: str) -> list[str]:
@@ -44,7 +70,7 @@ class NoteService:
         """
         seen: set[str] = set()
         tags: list[str] = []
-        for match in NoteService._TAG_PATTERN.finditer(NoteService.strip_code(text)):
+        for match in NoteService._TAG_PATTERN.finditer(NoteService.blank_code(text)):
             tag = match.group(1)
             if tag.replace("/", "").isdigit():
                 continue
@@ -92,6 +118,102 @@ class NoteService:
                 )
 
         NoteService.delete_unused_tags(session, note.user_id)
+
+    @staticmethod
+    def parse_todo_lines(text: str) -> list[TodoLineData]:
+        """The lines of note text that define a todo item, in order.
+
+        The title is the rest of the line as written, trimmed: it may contain
+        tags, wikilinks and inline code. A '#todo' inside code or without a
+        title defines no item.
+        """
+        # Matched against the original text, because a title keeps its code
+        # spans; the blanked text only tells whether the '#todo' is in code.
+        without_code = NoteService.blank_code(text)
+        todo_lines: list[TodoLineData] = []
+        for match in NoteService._TODO_PATTERN.finditer(text):
+            title = match.group(2).strip()
+            if not title or without_code[match.start(1)] != "#":
+                continue
+            line_number = text.count("\n", 0, match.start()) + 1
+            todo_lines.append(TodoLineData(line_number=line_number, title=title))
+        return todo_lines
+
+    @staticmethod
+    def sync_todo_items(session: Session, note: NoteModel) -> None:
+        """Bring the note's todo items up to date with its text and project.
+
+        Items are matched to lines by title; equal titles are matched in order
+        of appearance. A matched item keeps its row, so also its place in the
+        manual order, unless the note moved to another project: then its items
+        join the end of that project's order, in the order they had. Lines
+        without an item get a new one at the end, and items without a line are
+        deleted. Left uncommitted; the caller owns the transaction.
+        """
+        items_by_title: defaultdict[str, deque[TodoItemModel]] = defaultdict(deque)
+        for item in session.scalars(
+            select(TodoItemModel)
+            .where(
+                TodoItemModel.note_id == note.id,
+                TodoItemModel.user_id == note.user_id,
+            )
+            .order_by(TodoItemModel.line_number)
+        ):
+            items_by_title[item.title].append(item)
+
+        moved: list[TodoItemModel] = []
+        added: list[TodoItemModel] = []
+        for line in NoteService.parse_todo_lines(note.note):
+            if items_by_title[line.title]:
+                item = items_by_title[line.title].popleft()
+                item.line_number = line.line_number
+                if item.project_id != note.project_id:
+                    moved.append(item)
+            else:
+                added.append(
+                    TodoItemModel(
+                        title=line.title,
+                        line_number=line.line_number,
+                        note_id=note.id,
+                        user_id=note.user_id,
+                    )
+                )
+
+        for unmatched in items_by_title.values():
+            for item in unmatched:
+                session.delete(item)
+
+        moved.sort(key=lambda item: item.position)
+        to_append = moved + added
+        if to_append:
+            end = NoteService._lock_end_of_manual_order(session, note.project_id)
+            for offset, item in enumerate(to_append, start=1):
+                item.project_id = note.project_id
+                item.position = end + offset
+            session.add_all(added)
+        session.flush()
+
+    @staticmethod
+    def _lock_end_of_manual_order(session: Session, project_id: int) -> float:
+        """The highest position in the project's manual order, 0 if it has no
+        todo items.
+
+        Locks the project until the transaction ends, so that simultaneous saves
+        of two of its notes do not give their new items the same positions.
+        """
+        session.execute(
+            select(ProjectModel.id)
+            .where(ProjectModel.id == project_id)
+            .with_for_update(key_share=True)
+        )
+        return (
+            session.scalar(
+                select(func.max(TodoItemModel.position)).where(
+                    TodoItemModel.project_id == project_id
+                )
+            )
+            or 0
+        )
 
     @staticmethod
     def delete_unused_tags(session: Session, user_id: int) -> None:
