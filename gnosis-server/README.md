@@ -113,5 +113,5 @@ docker compose down
   `scripts/wt`.
 - **Another port.** Set `GNOSIS_TEST_DB_PORT` and `COMPOSE_PROJECT_NAME`
   together. `GNOSIS_DB_PORT` is the app's database and has no effect on tests.
-- **CI.** `.github/workflows/server-ci.yml` defines an equivalent Postgres
-  service of its own; keep the two in sync when changing either.
+- **CI.** `.github/workflows/server-ci.yml` and `e2e-ci.yml` each define an
+  equivalent Postgres service of their own; keep all three in sync.

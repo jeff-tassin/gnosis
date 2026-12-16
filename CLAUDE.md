@@ -100,7 +100,7 @@ Conventions:
 - The text of the stale-save 409, which is how the client tells it from the duplicate-title 409: `STALE_VERSION_DETAIL` in `gnosis-server/src/routes/notes.py` and in `gnosis-client/src/hooks/useNotes.ts`.
 - How a checkout finds its ports: `get_port()` in `gnosis-server/src/ports.py` and `getPort()` in `gnosis-client/ports.ts`. The default ports are also in `scripts/wt` (`PORTS`).
 - The name format of a test run's database: `_NAME_PATTERN` in `gnosis-server/src/db/throwaway_database.py` and `databaseName()` in `gnosis-client/e2e/server.ts`.
-- `gnosis-server/docker-compose.yml` and the Postgres service in `.github/workflows/server-ci.yml`.
+- The test Postgres is defined three times: `gnosis-server/docker-compose.yml` and the `postgres` service in both `.github/workflows/server-ci.yml` and `.github/workflows/e2e-ci.yml`.
 
 ## Docs vs. Specs
 
