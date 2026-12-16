@@ -16,7 +16,8 @@ branch if it exists, locally or on GitHub, and otherwise starts it from the
 latest origin/main. Worktrees go in <main checkout>-wt/<last part of the branch>.
 
 `rm` refuses to discard uncommitted or unmerged work without --force. The
-branch on GitHub is left alone.
+branch on GitHub is left alone. The worktree's scratch database, if it made one
+with gnosis-server/src/migrate.py, is dropped.
 """
 
 import argparse
@@ -155,6 +156,16 @@ def write_slot(env_file: Path, slot: int) -> None:
 
 def remove_test_container(slot: int) -> None:
     run("docker", "compose", "-p", f"gnosis-test-{slot}", "down")
+
+
+def drop_scratch_database(tree: Worktree) -> None:
+    """Drop the database that `migrate.py scratch` made, if there is one."""
+    if "GNOSIS_DB_NAME=gnosis_scratch_" not in tree.env_file.read_text():
+        return
+    run(
+        *("uv", "run", "python", "src/migrate.py", "scratch", "--drop"),
+        cwd=tree.path / "gnosis-server",
+    )
 
 
 def remove_orphaned_containers() -> None:
@@ -308,6 +319,14 @@ def remove(name: str, force: bool) -> None:
                 print(
                     f"The test container was not removed; the next `wt new` will"
                     f" do it. {error}",
+                    file=sys.stderr,
+                )
+            try:
+                drop_scratch_database(tree)
+            except WtError as error:
+                print(
+                    "The scratch database was not dropped; the next worktree with"
+                    f" slot {slot} that makes one will replace it. {error}",
                     file=sys.stderr,
                 )
         options = ["--force"] if force else []

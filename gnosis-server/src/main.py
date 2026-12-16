@@ -13,7 +13,10 @@ from auth.AuthenticationError import AuthenticationError
 from db.connection_manager import ConnectionManager
 from ports import NoPortSlotError, get_port
 
-ConnectionManager.initialize()
+try:
+    ConnectionManager.initialize()
+except OSError as error:
+    sys.exit(str(error))
 
 from routes import login, me, notes, projects, tags
 

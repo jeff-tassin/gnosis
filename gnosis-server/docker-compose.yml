@@ -8,10 +8,12 @@
 #   docker compose up -d --wait        # start
 #   docker compose down                # stop and discard all data
 #
-# It also has a standing `gnosis` database, built from scripts/db_schema.sql and
-# scripts/seeders.sql when the container is created. Only browser tests pointed
-# at a running app (E2E_BASE_URL) use it. The data directory is a tmpfs, so a
-# `down` and `up` rebuilds it, which it needs after a schema change.
+# It also has a standing `gnosis` database, empty when the container is created.
+# Only browser tests pointed at a running app (E2E_BASE_URL) use it. The data
+# directory is a tmpfs, so a `down` discards it. To build or update its schema:
+#
+#   GNOSIS_DB_PORT=2347 GNOSIS_DB_NAME=gnosis \
+#     PYTHONPATH=src uv run python src/migrate.py up
 #
 # A git worktree gets its own container: scripts/wt writes these two variables to
 # the .env file beside this one, where Compose and the tests find them. Setting
@@ -33,23 +35,10 @@ services:
       - "${GNOSIS_TEST_DB_PORT:-2347}:5432"
     tmpfs:
       - /var/lib/postgresql/data
-    configs:
-      # db_schema.sql assumes the gnosis schema already exists.
-      - source: create_schema
-        target: /docker-entrypoint-initdb.d/00_create_schema.sql
-    volumes:
-      # Init scripts run once, in filename order, when the data dir is empty.
-      - ./scripts/db_schema.sql:/docker-entrypoint-initdb.d/10_db_schema.sql:ro
-      - ./scripts/seeders.sql:/docker-entrypoint-initdb.d/20_seeders.sql:ro
     healthcheck:
       # -h localhost: the init phase listens on the unix socket only, so a TCP
-      # check stays unhealthy until the schema and seed data have loaded.
+      # check stays unhealthy until it is over.
       test: ["CMD-SHELL", "pg_isready -h localhost -U postgres -d gnosis"]
       interval: 2s
       timeout: 5s
       retries: 30
-
-configs:
-  create_schema:
-    content: |
-      CREATE SCHEMA gnosis;

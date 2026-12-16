@@ -37,9 +37,10 @@ Client (from `gnosis-client/`):
 Server (from `gnosis-server/`; `PYTHONPATH=src` is required):
 - `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078
 - `PYTHONPATH=src uv run pytest` — integration tests. Docker must be running.
+- `PYTHONPATH=src uv run python src/migrate.py <command>` — database migrations: `new <name>`, `up`, `undo`, `status`, `scratch` (see Database)
 - `uv run ruff check . && uv run ruff format --check . && uv run basedpyright` — static checks
 
-Every run of pytest or `yarn e2e` creates its own database in the throwaway test container from the current `db_schema.sql`, and drops it at the end. Both start the container if it is not running.
+Every run of pytest or `yarn e2e` creates its own database in the throwaway test container from this checkout's migrations, and drops it at the end. Both start the container if it is not running.
 
 ## Ports
 
@@ -53,11 +54,11 @@ The main checkout uses the default ports. A git worktree reserves a **port slot*
 | `GNOSIS_TEST_DB_PORT` | 2347 | The test database's host port, for `docker compose`, pytest, and `yarn e2e`. Set it together with `COMPOSE_PROJECT_NAME`. |
 | `COMPOSE_PROJECT_NAME` | `gnosis-test` | The test database's compose project. Slot N uses `gnosis-test-N`, so each worktree has its own container. |
 
-- `scripts/wt` manages worktrees: `new <branch>` creates one in `../gnosis-wt/` with a slot and its dependencies installed, `rm <name>` removes one with its container and local branch, and `list` shows them all. See `scripts/wt --help`.
+- `scripts/wt` manages worktrees: `new <branch>` creates one in `../gnosis-wt/` with a slot and its dependencies installed, `rm <name>` removes one with its container, scratch database and local branch, and `list` shows them all. See `scripts/wt --help`.
 - The slot is recorded in the worktree's untracked `gnosis-server/.env` and is freed when the worktree is removed. The server, pytest, `yarn dev`, `yarn e2e` and `docker compose` read it from there. An environment variable wins over it.
 - In a worktree without a slot (made with `git worktree add` or another tool), those commands refuse to run. Run `scripts/wt init` in it first. `docker compose` cannot refuse: there it would replace the main checkout's test container.
 
-The dev database (port 5432, `GNOSIS_DB_PORT`) is shared by every checkout.
+The dev database (port 5432, `GNOSIS_DB_PORT`) is shared by every checkout, except worktrees that made a scratch database (see Database).
 
 ## Database
 
@@ -66,7 +67,10 @@ PostgreSQL on `localhost:5432` (dev credentials `postgres`/`pass`), database `gn
 Tables: `gnosis.users`, `gnosis.sessions`, `gnosis.projects`, `gnosis.notes`, `gnosis.tags`, `gnosis.note_tags`.
 
 Conventions:
-- No migration tool. Schema is a hand-maintained DDL file (`gnosis-server/scripts/db_schema.sql`) plus `scripts/seeders.sql`. A model change comes with a matching DDL change.
+- The schema is defined by Alembic migrations in `gnosis-server/migrations/versions/`, written in plain SQL and run only through `src/migrate.py`. There is no full schema file. Seed data is separate, in `scripts/seeders.sql`. Reasons: `docs/adr/0001-database-migrations.md`.
+- **To change the schema in a worktree:** run `migrate.py scratch` (its server then uses its own seeded database), `migrate.py new <name>`, write the SQL for both directions, and `migrate.py up`. A model change comes with a matching migration. More in `gnosis-server/CLAUDE.md`.
+- **The `gnosis` database holds the user's real notes.** It takes only merged migrations: after the PR merges, the user runs `migrate.py up` in the main checkout. It is backed up first. Pass `--unmerged` only when the user says to.
+- The server starts only if its database has exactly the checkout's migrations.
 - Every table: `created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL`, nullable `updated_at TIMESTAMPTZ` maintained by a per-table `BEFORE UPDATE` trigger calling `gnosis.update_updated_at()`. SQLAlchemy `created_at` uses `server_default=func.now()`.
 - Case-insensitive uniqueness (usernames, project names, note titles, tags) is enforced by functional unique indexes on `LOWER(...)`; routes map the violation to a 409 by index name.
 - `gnosis.notes.version` is the note's save version: `update_note` checks and increments it in a single `UPDATE ... WHERE version = :base`.

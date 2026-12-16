@@ -120,7 +120,9 @@ Writing tests:
   no server. The server behind that app must use the standing `gnosis` database
   in the test container (`GNOSIS_DB_PORT=2347`), or logins fail: the test users
   exist only there. Start the container yourself (`docker compose up -d --wait`
-  in `../gnosis-server`), and recreate it after a schema change.
+  in `../gnosis-server`) and apply the migrations to that database
+  (`GNOSIS_DB_PORT=2347 GNOSIS_DB_NAME=gnosis PYTHONPATH=src uv run python
+  src/migrate.py up`), again after each schema change.
 - Reports and traces go to `e2e/report/` and `e2e/test-results/` (gitignored).
   `yarn playwright show-report e2e/report` opens the last report.
 - Vitest ignores `e2e/` (`test.exclude` in `vite.config.ts`); `yarn build`

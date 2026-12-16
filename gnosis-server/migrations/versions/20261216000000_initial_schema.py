@@ -1,8 +1,20 @@
--- Gnosis schema. Assumes the database and the `gnosis` schema already exist:
---   CREATE DATABASE gnosis;
---   \c gnosis
---   CREATE SCHEMA gnosis;
+"""Initial schema
 
+The schema as it was when migrations were introduced.
+"""
+
+from alembic import op
+
+from db.migrations import IrreversibleError
+
+revision = "20261216000000"
+down_revision = None
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    op.execute("""
 CREATE OR REPLACE FUNCTION gnosis.update_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -127,3 +139,8 @@ CREATE TRIGGER note_tags_updated_at
     BEFORE UPDATE ON gnosis.note_tags
     FOR EACH ROW
     EXECUTE FUNCTION gnosis.update_updated_at();
+""")
+
+
+def downgrade() -> None:
+    raise IrreversibleError("it would drop every table, with all notes")
