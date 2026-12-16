@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    CHAR,
     DateTime,
     ForeignKey,
     Integer,
@@ -43,7 +44,7 @@ class SessionModel(Base):
     __table_args__ = {"schema": "gnosis"}
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    token_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False)
     user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("gnosis.users.id", ondelete="CASCADE"), nullable=False
     )

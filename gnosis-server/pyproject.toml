@@ -5,6 +5,7 @@ description = "REST server for Gnosis, a markdown knowledge manager"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "alembic==1.20.1",
     "bcrypt==5.0.0",
     "fastapi==0.139.2",
     "httpx2==2.16.2",
@@ -40,7 +41,7 @@ extend-select = ["I"]
 "src/models/gnosis_model.py" = ["RUF012"]
 
 [tool.basedpyright]
-include = ["src", "conftest.py"]
+include = ["src", "migrations", "conftest.py"]
 # Integration tests are not type-checked.
 ignore = ["**/*_integration_test.py"]
 # Mirrors the PYTHONPATH=src the server and pytest run with.

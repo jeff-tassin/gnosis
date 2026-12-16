@@ -1,10 +1,11 @@
-import os
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
+
+from db import migrations, settings
 
 
 class ConnectionManager:
@@ -14,18 +15,15 @@ class ConnectionManager:
 
     @classmethod
     def initialize(cls):
-        """The host defaults to localhost, the port to 5432 and the database to
-        gnosis; override them with the ``GNOSIS_DB_HOST``, ``GNOSIS_DB_PORT`` and
-        ``GNOSIS_DB_NAME`` environment variables. Test runs set the port and the
-        name (throwaway_database.py)."""
+        """Connect to the database that db/settings.py picks.
+
+        Raises OSError if it cannot be reached, or does not have exactly this
+        checkout's migrations."""
         if cls.database_url:
             raise OSError("Connection manager already initialized")
 
-        db_host = os.environ.get("GNOSIS_DB_HOST", "localhost")
-        db_port = int(os.environ.get("GNOSIS_DB_PORT", "5432"))
-        db_name = os.environ.get("GNOSIS_DB_NAME", "gnosis")
-
-        database_url = f"postgresql://postgres:pass@{db_host}:{db_port}/{db_name}"
+        url = settings.url()
+        database_url = url.render_as_string(hide_password=False)
 
         cls.database_url = database_url
         cls.engine = create_engine(database_url, echo=False)
@@ -37,23 +35,15 @@ class ConnectionManager:
 
         try:
             with cls.engine.connect() as connection:
-                schema_exists = connection.execute(
-                    text(
-                        "SELECT EXISTS (SELECT 1 FROM information_schema.schemata"
-                        " WHERE schema_name = 'gnosis')"
-                    )
-                ).scalar()
+                migrations.require_current(connection)
         except OperationalError as error:
             raise OSError(
-                f"Cannot connect to the database at {db_host}:{db_port}/{db_name}"
-                " — is PostgreSQL running?"
+                f"Cannot connect to the database at {url.host}:{url.port}"
+                f"/{url.database} — is PostgreSQL running, and does the database"
+                " exist?"
             ) from error
-
-        if not schema_exists:
-            raise OSError(
-                "Connected to the database, but the 'gnosis' schema does not exist."
-                " Run scripts/db_schema.sql to create it."
-            )
+        except migrations.MigrationError as error:
+            raise OSError(f"Cannot use database {url.database}. {error}") from error
 
     @classmethod
     def get_session_maker(cls) -> sessionmaker:

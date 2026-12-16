@@ -12,16 +12,38 @@
 - Port: 5432 (override with `GNOSIS_DB_PORT`)
 - Username: postgres
 - Password: pass
-- Database: gnosis (override with `GNOSIS_DB_NAME`)
+- Database: gnosis (override with `GNOSIS_DB_NAME`). A worktree's scratch database, recorded in its `.env`, comes before this default. `src/db/settings.py` decides.
 - Schema: gnosis
 
 ### Python
 
 - PYTHONPATH=src
 
-### Database Schema (`@scripts/db_schema.sql`)
+### Migrations (`migrations/versions/`)
 
-PostgreSQL DDL with indexes on common query columns.
+The migrations define the schema. `src/migrate.py` is the only way to run them:
+there is no `alembic.ini`, because running `alembic` directly would skip the
+checks and the backup. `--help` lists its commands.
+
+- Create one with `migrate.py new <name>`; it names the file
+  `<UTC timestamp>_<name>.py`. Write plain SQL in `op.execute()`. Index common
+  query columns.
+- `downgrade()` reverses `upgrade()`. If it cannot, it raises `IrreversibleError`
+  with the reason. A test runs every migration up, down and up again.
+- A migration may change data too. It never imports the app's models, because
+  they change and the migration must not.
+- A merged migration is never edited. Fix it with a new one. While yours is
+  unmerged, edit it freely and run `migrate.py scratch --reset`.
+- The history is a single line. If another migration merged first, set your
+  `down_revision` to it. Tests and `migrate.py` fail on a fork.
+- All pending migrations run in one transaction, so a failed `up` changes
+  nothing. Statements that cannot run in a transaction
+  (`CREATE INDEX CONCURRENTLY`) do not work.
+- `up` and `undo` on `gnosis` run only from the main checkout, on `main`, with
+  every migration on `origin/main`. They first back it up to `~/.gnosis/backups`
+  (`src/db/backup.py`).
+- `src/db/migrations.py` is the library behind it. `require_current()` is what
+  stops the server from starting on a database that is behind or ahead.
 
 ### Data Model (`@src/models/`)
 
@@ -30,7 +52,7 @@ PostgreSQL DDL with indexes on common query columns.
   `id INT4 GENERATED ALWAYS AS IDENTITY PRIMARY KEY`
 - Exception: a table that defines constants has a non-auto-incrementing
   primary key, defined as `id INT4 PRIMARY KEY`. Its ids are assigned by hand
-  in the DDL.
+  in the migration.
 - All tables should have a created_at and updated_at timestampz column.
 - The created_at column should be defined as: `TIMESTAMPTZ DEFAULT NOW() NOT NULL`
 - The updated_at column should be defined as: `TIMESTAMPTZ`
@@ -44,7 +66,7 @@ PostgreSQL DDL with indexes on common query columns.
   END;
   $$ LANGUAGE plpgsql;
   ```
-- When creating DDL for a table, add a trigger to call this function on UPDATE:
+- When creating a table, add a trigger to call this function on UPDATE:
   ```sql
   CREATE TRIGGER <table_name>_updated_at
       BEFORE UPDATE ON <table_name>
@@ -56,6 +78,7 @@ PostgreSQL DDL with indexes on common query columns.
 
 ### SQLAlchemy
 - SQLAlchemy models should be stored in the module @src/models/gnosis_model.py
+- A test (`src/db/migrations_integration_test.py`) fails when the models' tables, columns or keys differ from the migrated schema.
 - All SQLAlchemy queries should use select statements instead of calling session.query().
 - All created_at columns in SQLAlchemy should have server_default=func.now()
 - SQLAlchemy model class names should be the singular form of the table name concatenated with "Model" (e.g., table `note_tags` → `NoteTagModel`).
@@ -107,12 +130,12 @@ PostgreSQL DDL with indexes on common query columns.
 
 ## Type Checking
 
-- `uv run basedpyright` — type-checks `src/` and `conftest.py` in `standard` mode, ignoring `*_integration_test.py` files (configured under `[tool.basedpyright]` in `pyproject.toml`); also runs in the Server CI lint job.
+- `uv run basedpyright` — type-checks `src/`, `migrations/` and `conftest.py` in `standard` mode, ignoring `*_integration_test.py` files (configured under `[tool.basedpyright]` in `pyproject.toml`); also runs in the Server CI lint job.
 - The codebase is clean: there is no baseline file, so any reported error is a new one and fails CI.
 
 ## Pytest
 - All integration test file names should end with _integration_test.py
 - All integration tests for a module should reside in the same folder as the module they are testing
-- Every run creates its own database in the test container (`docker-compose.yml`, port 2347) from the current `db_schema.sql` and `seeders.sql`, and drops it at the end. It never uses the dev database. `conftest.py` does this through `src/db/throwaway_database.py`, which also starts the container if it is not running and drops databases over a day old that killed runs left behind.
+- Every run creates its own database in the test container (`docker-compose.yml`, port 2347) from the checkout's migrations and `seeders.sql`, and drops it at the end. It never uses the dev database. `conftest.py` does this through `src/db/throwaway_database.py`, which also starts the container if it is not running and drops databases over a day old that killed runs left behind.
 - `GNOSIS_DB_PORT` has no effect on tests. A git worktree uses its own container, from its port slot. To choose another by hand, set `GNOSIS_TEST_DB_PORT` and `COMPOSE_PROJECT_NAME` together.
 - Shared test helpers live in `src/routes/test_helpers.py`. Tests create uniquely named data and clean up after themselves.

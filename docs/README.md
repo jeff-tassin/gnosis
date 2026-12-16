@@ -1,15 +1,16 @@
 # Docs
 
-Documentation in this repo comes in two kinds, kept apart so that a plan is
+Documentation in this repo comes in three kinds, kept apart so that a plan is
 never mistaken for a description of the app.
 
 | Kind | Where | Describes | Lifetime |
 |---|---|---|---|
 | **Current docs** | `CLAUDE.md`, `gnosis-client/CLAUDE.md`, `gnosis-server/CLAUDE.md`, `docs/design/` | The app as it is on `main` | Permanent. Updated in the same PR as the code they describe |
+| **Decisions** (ADRs) | `docs/adr/` | Why something is the way it is | Permanent. Not updated; a later ADR replaces an earlier one |
 | **Specs** | `docs/specs/` | Planned behavior that is not built yet | Temporary. Deleted when their epic ships |
 
-Work itself (tasks, decisions, progress) is tracked in Linear, not in either
-kind of doc.
+Work itself (tasks, decisions, progress) is tracked in Linear, not in any
+of these.
 
 ## Specs
 

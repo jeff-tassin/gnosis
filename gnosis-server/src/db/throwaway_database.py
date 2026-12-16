@@ -1,9 +1,9 @@
 """A new database for every test run, in the test Postgres container.
 
 Both suites use it: pytest through conftest.py, and the browser tests
-(gnosis-client/e2e) through e2e_server.py. Each run builds its database from the
-current scripts/db_schema.sql and scripts/seeders.sql and drops it at the end,
-so runs cannot affect each other or see an outdated schema.
+(gnosis-client/e2e) through e2e_server.py. Each run builds its database from this
+checkout's migrations and scripts/seeders.sql and drops it at the end, so runs
+cannot affect each other or see an outdated schema.
 """
 
 import fcntl
@@ -20,6 +20,7 @@ import psycopg2
 from psycopg2 import sql
 from psycopg2.extensions import connection as Connection
 
+from db import migrations, settings
 from ports import get_port
 
 _SERVER_ROOT = Path(__file__).resolve().parents[2]
@@ -36,9 +37,10 @@ def use_test_server() -> None:
     """Point ConnectionManager at the test container, never the dev database.
 
     Deliberately replaces any GNOSIS_DB_PORT already set: that one names the
-    database the app uses.
+    database the app uses. Nor is a worktree's scratch database in the container.
     """
-    os.environ["GNOSIS_DB_PORT"] = str(_port())
+    os.environ["GNOSIS_DB_PORT"] = str(test_port())
+    os.environ.setdefault("GNOSIS_DB_NAME", settings.DEFAULT_NAME)
 
 
 def new_name() -> str:
@@ -59,11 +61,9 @@ def create(name: str) -> None:
         # template0: template1 cannot be copied while anything is connected to it.
         _execute(admin, "CREATE DATABASE {} TEMPLATE template0", name)
     try:
-        with _connect(name) as connection, connection.cursor() as cursor:
-            # db_schema.sql assumes the gnosis schema already exists.
-            cursor.execute("CREATE SCHEMA gnosis")
-            for script in ("db_schema.sql", "seeders.sql"):
-                cursor.execute((_SERVER_ROOT / "scripts" / script).read_text())
+        with settings.one_off_engine(name, test_port()).begin() as connection:
+            migrations.upgrade(connection)
+            migrations.seed(connection)
     except BaseException:
         drop(name)
         raise
@@ -77,7 +77,7 @@ def drop(name: str) -> None:
         _execute(admin, "DROP DATABASE IF EXISTS {} WITH (FORCE)", name)
 
 
-def _port() -> int:
+def test_port() -> int:
     return get_port("GNOSIS_TEST_DB_PORT", _DEFAULT_PORT)
 
 
@@ -85,7 +85,7 @@ def _port() -> int:
 def _connect(database: str) -> Iterator[Connection]:
     connection = psycopg2.connect(
         host=os.environ.get("GNOSIS_DB_HOST", "localhost"),
-        port=_port(),
+        port=test_port(),
         user="postgres",
         password="pass",
         dbname=database,

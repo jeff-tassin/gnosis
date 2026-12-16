@@ -3,10 +3,10 @@
 import time
 import uuid
 
-import psycopg2
 import pytest
 
-from db import throwaway_database
+from db import migrations, throwaway_database
+from db.migrations import MigrationError
 
 
 def _names() -> set[str]:
@@ -77,13 +77,14 @@ def test_create_drops_only_databases_older_than_a_day(databases):
     assert {recent, new} <= names
 
 
-def test_a_failed_schema_load_leaves_no_database(databases, monkeypatch, tmp_path):
-    (tmp_path / "scripts").mkdir()
-    (tmp_path / "scripts" / "db_schema.sql").write_text("CREATE NONSENSE;")
-    monkeypatch.setattr(throwaway_database, "_SERVER_ROOT", tmp_path)
+def test_a_failed_migration_leaves_no_database(databases, monkeypatch):
+    def fail(_connection):
+        raise MigrationError("broken")
+
+    monkeypatch.setattr(migrations, "upgrade", fail)
     name = throwaway_database.new_name()
     databases.append(name)
-    with pytest.raises(psycopg2.errors.SyntaxError):
+    with pytest.raises(MigrationError):
         throwaway_database.create(name)
     assert name not in _names()
 

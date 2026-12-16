@@ -25,7 +25,7 @@ def get_port(variable: str, default: int, checkout: Path = _CHECKOUT) -> int:
     The default belongs to the main checkout, so a worktree without a slot is
     refused.
     """
-    value = os.environ.get(variable) or _slot_ports(checkout).get(variable)
+    value = os.environ.get(variable) or read_env(checkout).get(variable)
     if value:
         return int(value)
     # In a worktree .git is a file that points to the main checkout's .git.
@@ -34,7 +34,8 @@ def get_port(variable: str, default: int, checkout: Path = _CHECKOUT) -> int:
     return default
 
 
-def _slot_ports(checkout: Path) -> dict[str, str]:
+def read_env(checkout: Path = _CHECKOUT) -> dict[str, str]:
+    """The variables in gnosis-server/.env, which only worktrees have."""
     try:
         text = (checkout / "gnosis-server" / ".env").read_text()
     except FileNotFoundError:
