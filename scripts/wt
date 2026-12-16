@@ -196,9 +196,7 @@ def remove_orphaned_containers() -> None:
         print(f"Skipped cleaning up old test containers: {error}", file=sys.stderr)
 
 
-def describe(slot: int | None) -> str:
-    if slot is None:
-        return "no port slot (run `scripts/wt init` in it)"
+def describe(slot: int) -> str:
     ports = ports_of(slot)
     return (
         f"slot {slot}: client {ports['GNOSIS_CLIENT_PORT']},"
@@ -339,12 +337,40 @@ def remove(name: str, force: bool) -> None:
         print(f"Deleted local branch {tree.branch} (was {tree.head[:10]})")
 
 
+def print_table(header: list[str], rows: list[list[str]]) -> None:
+    """Print rows in aligned columns. Columns of numbers are right-aligned."""
+    columns = list(zip(header, *rows, strict=True))
+    widths = [max(map(len, column)) for column in columns]
+    numeric = [
+        all(cell.isdecimal() or cell == "-" for cell in cells) for _, *cells in columns
+    ]
+    for row in (header, ["─" * width for width in widths], *rows):
+        cells = (
+            cell.rjust(width) if right else cell.ljust(width)
+            for cell, width, right in zip(row, widths, numeric, strict=True)
+        )
+        print("  ".join(cells).rstrip())
+
+
 def show_list() -> None:
     main, *others = worktrees()
+    rows = []
     for tree in (main, *others):
         slot = 0 if tree is main else tree.slot
-        ports = describe(slot) if tree.path.exists() else "deleted by hand"
-        print(f"{tree.path}\n  {tree.branch or 'detached HEAD'}\n  {ports}")
+        path = str(tree.path)
+        if tree.path.is_relative_to(Path.home()):
+            path = f"~/{tree.path.relative_to(Path.home())}"
+        if not tree.path.exists():
+            path += " (deleted by hand)"
+        elif slot is None:
+            path += " (no port slot: run `scripts/wt init` in it)"
+        numbers = [slot, *ports_of(slot).values()] if slot is not None else ["-"] * 5
+        rows.append([*map(str, numbers), tree.branch or "detached HEAD", path])
+    # The widest columns are last, so that the ports stay aligned when a narrow
+    # terminal wraps the lines.
+    print_table(
+        ["SLOT", "CLIENT", "SERVER", "E2E", "TEST DB", "BRANCH", "WORKTREE"], rows
+    )
 
 
 def main() -> None:

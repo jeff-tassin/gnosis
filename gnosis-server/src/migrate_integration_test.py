@@ -1,6 +1,7 @@
 """Tests for the migrate.py commands."""
 
 import subprocess
+from contextlib import suppress
 
 import pytest
 from sqlalchemy import text
@@ -53,7 +54,8 @@ def test_new_follows_the_latest_migration(tmp_path, monkeypatch):
 
 
 def test_adopt_starts_the_history_of_a_matching_database(database):
-    migrate.up(unmerged=False)
+    with settings.one_off_engine().begin() as connection:
+        migrations.upgrade(connection, migrations.history()[0].revision)
     execute("DROP TABLE gnosis.alembic_version")
     migrate.adopt(unmerged=False)
     assert applied() == migrations.history()[0].revision
@@ -91,7 +93,8 @@ def test_unmerged_migrations_are_refused(real_notes):
 def test_a_backup_is_made_even_with_unmerged(real_notes):
     migrate.up(unmerged=True)
     assert real_notes == []  # The database was empty.
-    with pytest.raises(migrations.IrreversibleError):
+    # Whether the latest migration can be undone does not matter here.
+    with suppress(migrations.IrreversibleError):
         migrate.undo(unmerged=True)
     assert real_notes == [("backup", 16)]
 

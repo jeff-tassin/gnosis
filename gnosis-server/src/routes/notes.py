@@ -107,6 +107,7 @@ def create_note(
     try:
         session.flush()
         NoteService.sync_note_tags(session, note)
+        NoteService.sync_todo_items(session, note)
         session.commit()
     except IntegrityError as exc:
         _raise_on_duplicate_title(session, exc)
@@ -159,6 +160,7 @@ def update_note(
             )
         session.refresh(note)
         NoteService.sync_note_tags(session, note)
+        NoteService.sync_todo_items(session, note)
         session.commit()
     except IntegrityError as exc:
         _raise_on_duplicate_title(session, exc)
@@ -175,7 +177,7 @@ def delete_note(
     note = get_owned(session, NoteModel, note_id, user, detail="Note not found")
     session.delete(note)
     session.flush()
-    # The note_tags rows went with the note (ON DELETE CASCADE).
+    # The note_tags and todo_items rows went with the note (ON DELETE CASCADE).
     NoteService.delete_unused_tags(session, user.id)
     session.commit()
 

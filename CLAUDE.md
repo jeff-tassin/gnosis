@@ -15,6 +15,7 @@ Gnosis is a personal knowledge manager modeled on [Obsidian](https://obsidian.md
 - **Save versions**: every note has a version that changes on each save. A save states the version it was based on; the server rejects a save based on any other version (409) and leaves the note unchanged, so two tabs or devices cannot silently overwrite each other. Viewing a note does not change its version. After a rejected save the client stops saving that note and shows two choices: **Keep mine** (the browser's text overwrites the server's note) or **Reload** (the unsaved edits are discarded and the server's note is loaded). Saving resumes after the choice.
 - **Ownership**: notes, projects, and tags belong to the user who created them. No user can see or learn of another user's data — every query is scoped by `user_id`, and cross-user access answers 404.
 - **Tags** follow Obsidian's rules: `#tag` at the start of the text or after whitespace; letters, digits, `_`, `-`, with `/` for nesting (`#inbox/to-read`); at least one non-numeric character; case-insensitive; ignored inside code. They are derived from note text on every save — there is no separate tag editing. Filtering by `inbox` also matches `inbox/to-read`.
+- **Todo items**: a line whose first text is `#todo` (leading spaces allowed), then a space and a title, defines a todo item. The tag is exact and case-sensitive (`#TODO` and `#todo/urgent` define none), and code is ignored. `#todo` is also still an ordinary tag. The server stores a note's items on every save, identified by their title within the note: a changed title is a new item. Items always belong to their note's project, and are deleted with their note. Nothing shows them in the app yet. Terms are defined in `GLOSSARY.md`.
 - **Quick switcher** (Ctrl/Cmd+O): find a note by title across all projects (fuzzy), search by tag with a leading `#`, or create a note from the typed title.
 - **View modes**: *edit* shows the markdown text, *live* shows it rendered (Ctrl/Cmd+E toggles). Text autosaves shortly after typing stops.
 - **Sidebar**: notes in case-insensitive alphabetical order or most recently viewed first (`notes.last_viewed_at`).
@@ -64,7 +65,7 @@ The dev database (port 5432, `GNOSIS_DB_PORT`) is shared by every checkout, exce
 
 PostgreSQL on `localhost:5432` (dev credentials `postgres`/`pass`), database `gnosis`. All tables live in a dedicated **`gnosis` schema** — every SQLAlchemy model sets `__table_args__ = {"schema": "gnosis"}`.
 
-Tables: `gnosis.users`, `gnosis.sessions`, `gnosis.projects`, `gnosis.notes`, `gnosis.tags`, `gnosis.note_tags`.
+Tables: `gnosis.users`, `gnosis.sessions`, `gnosis.projects`, `gnosis.notes`, `gnosis.tags`, `gnosis.note_tags`, `gnosis.todo_items`.
 
 Conventions:
 - The schema is defined by Alembic migrations in `gnosis-server/migrations/versions/`, written in plain SQL and run only through `src/migrate.py`. There is no full schema file. Seed data is separate, in `scripts/seeders.sql`. Reasons: `docs/adr/0001-database-migrations.md`.
@@ -81,7 +82,7 @@ Conventions:
 **Server** (`gnosis-server/src/`):
 - `main.py` — FastAPI app; all routers mounted under `/api`; serves the built client SPA from `../gnosis-client/dist` with an `index.html` catch-all for client-side routes.
 - `routes/` — one module per resource; `routes/api_schemas.py` holds all Pydantic models using the `XBase` / `XCreate` / `XUpdate` / `XResponse` pattern with `ConfigDict(from_attributes=True)`.
-- Service layer: static-method classes named `XService` (`notes/NoteService.py` — tag parsing and the note → tag sync).
+- Service layer: static-method classes named `XService` (`notes/NoteService.py` — parsing tags and todo items from note text, and syncing both on save).
 - `db/connection_manager.py` — singleton engine/sessionmaker exposing a FastAPI `Depends` session generator and a context-manager variant.
 - **Auth**: httponly `gnosis_session` cookie holding a random token; `gnosis.sessions` stores its SHA-256 digest. `get_current_user` is injected via the `CurrentUser` annotated alias. Ownership is enforced with `get_owned()`, which returns 404 (never 403) for both missing and other users' rows. There is no sign-up page — users are created with `src/create_user.py`.
 

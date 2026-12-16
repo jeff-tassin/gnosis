@@ -115,6 +115,23 @@ checks and the backup. `--help` lists its commands.
 - Any other code that changes a note's title, text or project must increment
   the version in the same way.
 
+## Todo Items
+
+- `NoteService.sync_todo_items` brings a note's `gnosis.todo_items` rows up to
+  date with its text and project. `create_note` and `update_note` call it in the
+  transaction of the save; any other code that changes a note's text or project
+  must too.
+- Rows are matched to `#todo` lines by exact title, equal titles in order of
+  appearance. A matched row keeps its id, `created_at` and `position`; only its
+  `line_number` is refreshed.
+- `position` (FLOAT8) is the place in the project's manual order, lowest first.
+  New items, and items whose note moved to another project, go to the end
+  (highest + 1). Values are not consecutive: to move one item, give it a
+  position between its new neighbors'.
+- Code that assigns positions first locks the project row
+  (`_lock_end_of_manual_order`), so simultaneous saves do not pick the same ones.
+- Notes saved before the table existed have no rows until their next save.
+
 ## API Layer
 
 - Use FastAPI REST Framework to expose REST endpoints

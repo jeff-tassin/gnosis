@@ -3,6 +3,7 @@ from datetime import datetime
 from sqlalchemy import (
     CHAR,
     DateTime,
+    Double,
     ForeignKey,
     Integer,
     String,
@@ -140,6 +141,38 @@ class NoteTagModel(Base):
     )
     tag_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("gnosis.tags.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class TodoItemModel(Base):
+    """A todo item: a line of a note that starts with #todo. Derived from the
+    note's text on every save (NoteService.sync_todo_items)."""
+
+    __tablename__ = "todo_items"
+    __table_args__ = {"schema": "gnosis"}
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # What follows #todo on its line, as written. Not unique within a note.
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    # Counted from 1.
+    line_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Place in the project's manual order, lowest first. Not consecutive.
+    position: Mapped[float] = mapped_column(Double, nullable=False)
+    note_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("gnosis.notes.id", ondelete="CASCADE"), nullable=False
+    )
+    # Always the note's project.
+    project_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("gnosis.projects.id"), nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("gnosis.users.id"), nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
