@@ -1,0 +1,95 @@
+name: E2E CI
+
+on:
+  pull_request:
+    paths:
+      - "gnosis-client/**"
+      - "gnosis-server/**"
+      - ".github/workflows/e2e-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "gnosis-client/**"
+      - "gnosis-server/**"
+      - ".github/workflows/e2e-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: gnosis-client
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      # The run creates its own database in this server, with the schema and
+      # seed data (gnosis-server/src/db/throwaway_database.py). Published on
+      # host port 2347, where the tests look for it. Keep in sync with
+      # gnosis-server/docker-compose.yml.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pass
+          POSTGRES_DB: gnosis
+        ports:
+          - 2347:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: gnosis-client/yarn.lock
+
+      - name: Install server dependencies
+        working-directory: gnosis-server
+        run: uv sync --locked
+
+      - name: Install client dependencies
+        run: yarn install --frozen-lockfile
+
+      # Each Playwright version needs its own Chromium build.
+      - name: Get the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      # Skips the download when the cache has the browser. The system packages
+      # it needs (--with-deps) are not cached.
+      - name: Install Chromium
+        run: yarn playwright install --with-deps chromium
+
+      # Builds the client, then starts the server that serves it.
+      - name: Run the browser tests
+        run: yarn e2e
+
+      # The report contains the traces of the failed tests. To open it:
+      # yarn playwright show-report <unzipped folder>
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: gnosis-client/e2e/report/
+          retention-days: 14

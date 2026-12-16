@@ -1,5 +1,6 @@
 # Throwaway Postgres for running the test suite, separate from the dev
-# database on 5432. Mirrors the service in .github/workflows/server-ci.yml.
+# database on 5432. Mirrors the service in .github/workflows/server-ci.yml and
+# .github/workflows/e2e-ci.yml.
 #
 # pytest and `yarn e2e` start it when it is not running, and create a database
 # of their own in it for every run (src/db/throwaway_database.py). To do it by

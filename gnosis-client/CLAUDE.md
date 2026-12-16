@@ -125,6 +125,10 @@ Writing tests:
   src/migrate.py up`), again after each schema change.
 - Reports and traces go to `e2e/report/` and `e2e/test-results/` (gitignored).
   `yarn playwright show-report e2e/report` opens the last report.
+- CI runs the suite on pull requests that touch the client or the server
+  (`.github/workflows/e2e-ci.yml`). A failed run has a `playwright-report`
+  artifact with the report and the traces: unzip it and pass its folder to
+  `yarn playwright show-report`.
 - Vitest ignores `e2e/` (`test.exclude` in `vite.config.ts`); `yarn build`
   type-checks it.
 
