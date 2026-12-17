@@ -87,6 +87,30 @@ class NoteResponse(NoteSummaryResponse):
     version: int
 
 
+class TodoItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    # What follows #todo on its line, as written (markdown).
+    title: str
+    note_id: int
+    # The source note's title (populated by the todo items routes).
+    note_title: str = ""
+    project_id: int
+    # The line of the note that defines the item, counted from 1.
+    line_number: int
+    # Place in the project's manual order, lowest first. Not consecutive.
+    position: float
+    created_at: datetime
+    updated_at: datetime | None = None
+
+
+class TodoItemMove(BaseModel):
+    # The item of the same project to place this one directly after; null
+    # places it first.
+    after_id: int | None
+
+
 class TagResponse(BaseModel):
     # Without the leading '#'.
     tag: str

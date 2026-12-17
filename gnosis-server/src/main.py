@@ -18,7 +18,7 @@ try:
 except OSError as error:
     sys.exit(str(error))
 
-from routes import login, me, notes, projects, tags
+from routes import login, me, notes, projects, tags, todo_items
 
 app = FastAPI(title="Gnosis Server")
 
@@ -60,6 +60,7 @@ api_router.include_router(me.router)
 api_router.include_router(notes.router)
 api_router.include_router(projects.router)
 api_router.include_router(tags.router)
+api_router.include_router(todo_items.router)
 
 app.include_router(api_router)
 
