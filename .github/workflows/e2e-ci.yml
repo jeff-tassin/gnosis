@@ -30,16 +30,14 @@ jobs:
     timeout-minutes: 20
     services:
       # The run creates its own database in this server, with the schema and
-      # seed data (gnosis-server/src/db/throwaway_database.py). Published on
-      # host port 2347, where the tests look for it. Keep in sync with
-      # gnosis-server/docker-compose.yml.
+      # seed data (gnosis-server/src/db/throwaway_database.py). Keep in sync with
+      # server-ci.yml.
       postgres:
         image: postgres:16
         env:
           POSTGRES_PASSWORD: pass
-          POSTGRES_DB: gnosis
         ports:
-          - 2347:5432
+          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s

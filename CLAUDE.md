@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Status
 
-Gnosis is a personal knowledge manager modeled on [Obsidian](https://obsidian.md): markdown notes that link to each other with `[[wikilinks]]`, organized into projects, tagged with `#tags`, stored in PostgreSQL. It lives in two sibling projects — `gnosis-client/` and `gnosis-server/` (each with its own `CLAUDE.md`). The architecture, tech stack, and conventions are copied from the BJJ app at `/Users/jefftassin/dev/bjj-app`. Ports: client dev server 4003, server 7078, test database 2347 (each can be overridden — see Ports).
+Gnosis is a personal knowledge manager modeled on [Obsidian](https://obsidian.md): markdown notes that link to each other with `[[wikilinks]]`, organized into projects, tagged with `#tags`, stored in PostgreSQL. It lives in two sibling projects — `gnosis-client/` and `gnosis-server/` (each with its own `CLAUDE.md`). The architecture, tech stack, and conventions are copied from the BJJ app at `/Users/jefftassin/dev/bjj-app`. Ports: client dev server 4003, server 7078, PostgreSQL 5432 (see Ports).
 
 ## Product Rules
 
@@ -33,33 +33,23 @@ Client (from `gnosis-client/`):
 - `yarn dev` — Vite dev server with HMR on port 4003
 - `yarn build` — `vite build && tsc` (type-check is the lint gate; no separate linter)
 - `yarn test` / `yarn test path/to/file` — Vitest
-- `yarn e2e` — Playwright browser tests (Chromium). Builds the client, starts a server for the run on port 7079, and tests the built client it serves. It can run while the app is running. Prerequisites: Docker is running, and Chromium is installed once with `yarn playwright install chromium`.
+- `yarn e2e` — Playwright browser tests (Chromium). Builds the client, starts a server for the run on any free port, and tests the built client it serves. It can run while the app is running. Prerequisites: PostgreSQL is running, and Chromium is installed once with `yarn playwright install chromium`.
 
 Server (from `gnosis-server/`; `PYTHONPATH=src` is required):
 - `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078
-- `PYTHONPATH=src uv run pytest` — integration tests. Docker must be running.
-- `PYTHONPATH=src uv run python src/migrate.py <command>` — database migrations: `new <name>`, `up`, `undo`, `status`, `scratch` (see Database)
+- `PYTHONPATH=src uv run pytest` — integration tests. PostgreSQL must be running.
+- `PYTHONPATH=src uv run python src/migrate.py <command>` — database migrations: `new <name>`, `up`, `undo`, `status` (see Database)
 - `uv run ruff check . && uv run ruff format --check . && uv run basedpyright` — static checks
 
-Every run of pytest or `yarn e2e` creates its own database in the throwaway test container from this checkout's migrations, and drops it at the end. Both start the container if it is not running.
+Every run of pytest or `yarn e2e` creates its own database, named `gnosis_test_…`, from this checkout's migrations, and drops it at the end. It is on the same PostgreSQL server as the app's database, which tests never use.
 
 ## Ports
 
-The main checkout uses the default ports. A git worktree reserves a **port slot**, a number N from 1 to 20 that adds 10 × N to every default, so worktrees can run the app and the tests at the same time:
-
-| Variable | Default | What it moves |
+| Port | Used by | Override |
 |---|---|---|
-| `GNOSIS_CLIENT_PORT` | 4003 | The Vite dev server. It exits if the port is taken instead of picking another. |
-| `GNOSIS_SERVER_PORT` | 7078 | The server, and the target of the client's dev proxy. Set it for both `yarn dev` and the server. |
-| `GNOSIS_E2E_SERVER_PORT` | 7079 | The server that `yarn e2e` starts. |
-| `GNOSIS_TEST_DB_PORT` | 2347 | The test database's host port, for `docker compose`, pytest, and `yarn e2e`. Set it together with `COMPOSE_PROJECT_NAME`. |
-| `COMPOSE_PROJECT_NAME` | `gnosis-test` | The test database's compose project. Slot N uses `gnosis-test-N`, so each worktree has its own container. |
-
-- `scripts/wt` manages worktrees: `new <branch>` creates one in `../gnosis-wt/` with a slot and its dependencies installed, `rm <name>` removes one with its container, scratch database and local branch, and `list` shows them all. See `scripts/wt --help`.
-- The slot is recorded in the worktree's untracked `gnosis-server/.env` and is freed when the worktree is removed. The server, pytest, `yarn dev`, `yarn e2e` and `docker compose` read it from there. An environment variable wins over it.
-- In a worktree without a slot (made with `git worktree add` or another tool), those commands refuse to run. Run `scripts/wt init` in it first. `docker compose` cannot refuse: there it would replace the main checkout's test container.
-
-The dev database (port 5432, `GNOSIS_DB_PORT`) is shared by every checkout, except worktrees that made a scratch database (see Database).
+| 4003 | The Vite dev server. It exits if the port is taken instead of picking another. | `GNOSIS_CLIENT_PORT` |
+| 7078 | The server, and the target of the client's dev proxy. Set the override for both. | `GNOSIS_SERVER_PORT` |
+| 5432 | PostgreSQL, for the app and the tests. | `GNOSIS_DB_PORT` |
 
 ## Database
 
@@ -69,8 +59,8 @@ Tables: `gnosis.users`, `gnosis.sessions`, `gnosis.projects`, `gnosis.notes`, `g
 
 Conventions:
 - The schema is defined by Alembic migrations in `gnosis-server/migrations/versions/`, written in plain SQL and run only through `src/migrate.py`. There is no full schema file. Seed data is separate, in `scripts/seeders.sql`. Reasons: `docs/adr/0001-database-migrations.md`.
-- **To change the schema in a worktree:** run `migrate.py scratch` (its server then uses its own seeded database), `migrate.py new <name>`, write the SQL for both directions, and `migrate.py up`. A model change comes with a matching migration. More in `gnosis-server/CLAUDE.md`.
-- **The `gnosis` database holds the user's real notes.** It takes only merged migrations: after the PR merges, the user runs `migrate.py up` in the main checkout. It is backed up first. Pass `--unmerged` only when the user says to.
+- **To change the schema:** run `migrate.py new <name>`, write the SQL for both directions, and apply it with `migrate.py up` to a separate database, `gnosis_dev`, never to `gnosis`. Set `GNOSIS_DB_NAME=gnosis_dev` for `migrate.py` and the server; `gnosis-server/README.md` says how to create it. A model change comes with a matching migration. More in `gnosis-server/CLAUDE.md`.
+- **The `gnosis` database holds the user's real notes.** It takes only merged migrations: after the PR merges, the user runs `migrate.py up` on `main`. It is backed up first. Pass `--unmerged` only when the user says to.
 - The server starts only if its database has exactly the checkout's migrations.
 - Every table: `created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL`, nullable `updated_at TIMESTAMPTZ` maintained by a per-table `BEFORE UPDATE` trigger calling `gnosis.update_updated_at()`. SQLAlchemy `created_at` uses `server_default=func.now()`.
 - Case-insensitive uniqueness (usernames, project names, note titles, tags) is enforced by functional unique indexes on `LOWER(...)`; routes map the violation to a 409 by index name.
@@ -99,9 +89,9 @@ Conventions:
 
 - The tag syntax is implemented twice: `NoteService._TAG_PATTERN` (server, decides what is stored) and `TOKEN_RE` in `remarkGnosisLinks.ts` (client, decides what is rendered as a tag).
 - The text of the stale-save 409, which is how the client tells it from the duplicate-title 409: `STALE_VERSION_DETAIL` in `gnosis-server/src/routes/notes.py` and in `gnosis-client/src/hooks/useNotes.ts`.
-- How a checkout finds its ports: `get_port()` in `gnosis-server/src/ports.py` and `getPort()` in `gnosis-client/ports.ts`. The default ports are also in `scripts/wt` (`PORTS`).
-- The name format of a test run's database: `_NAME_PATTERN` in `gnosis-server/src/db/throwaway_database.py` and `databaseName()` in `gnosis-client/e2e/server.ts`.
-- The test Postgres is defined three times: `gnosis-server/docker-compose.yml` and the `postgres` service in both `.github/workflows/server-ci.yml` and `.github/workflows/e2e-ci.yml`.
+- The server's default port, 7078: `gnosis-server/src/main.py` and the dev proxy in `gnosis-client/vite.config.ts`.
+- The name format of a test run's database: `_NAME_PATTERN` in `gnosis-server/src/db/throwaway_database.py` and `GNOSIS_E2E_RUN_DB` in `gnosis-client/e2e/server.ts`.
+- CI's Postgres is defined twice: the `postgres` service in `.github/workflows/server-ci.yml` and in `.github/workflows/e2e-ci.yml`.
 
 ## Docs vs. Specs
 
@@ -110,13 +100,13 @@ Conventions:
 
 ## Starting an Issue
 
-Each issue is worked on in its own worktree, made with `scripts/wt`. The main checkout stays on `main`.
+Issues are worked on one at a time, each on its own branch in this checkout.
 
-1. Get the issue's branch name from Linear (`gitBranchName`, such as `jtassin/gno-11-add-scriptswt`). If `scripts/wt list` already shows a worktree for the issue, skip to step 3.
-2. Run `scripts/wt new <branch>`. It is done when it prints `Ready.` If only the dependency install failed, the worktree exists: fix the cause and run the failed install in it.
-3. Move the session into the worktree: in Claude Code, call `EnterWorktree` with `path` set to the path that `wt` printed. (Its `name` option makes a worktree without a port slot.) Make every edit and run every command there.
+1. Get the issue's branch name from Linear (`gitBranchName`, such as `jtassin/gno-14-server-complete-a-todo-and-archive-it`).
+2. Check that the checkout has no uncommitted work. If it has, ask the user what to do with it.
+3. Run `git fetch origin`, then create the branch with `git switch --no-track -c <branch> origin/main`. If the branch already exists, switch to it.
 
-After the issue's PR merges, return to the main checkout and run `scripts/wt rm <name>`. If it refuses, report the reason: `--force` discards work, so use it only when the user says to.
+After the issue's PR merges, switch back to `main` and pull. Then the user applies any new migrations (see Database).
 
 ## Issue Tracking
 

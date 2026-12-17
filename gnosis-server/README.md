@@ -42,14 +42,26 @@ PYTHONPATH=src uv run python src/migrate.py <command>
 | `up` | Applies every pending migration |
 | `undo` | Reverts the latest one |
 | `status` | Lists them and shows which are applied |
-| `scratch` | Gives a git worktree its own database with seed data. `--reset` rebuilds it, `--drop` removes it |
 | `adopt` | Starts the history of a database built from the old `db_schema.sql`. Needed once |
 
 The server does not start while migrations are pending, or if the database has
 one that the checkout does not.
 
 The `gnosis` database takes only merged migrations: `up` and `undo` change it
-only from the main checkout, on `main`. `--unmerged` overrides that.
+only when `main` is checked out. `--unmerged` overrides that.
+
+### Trying a migration
+
+Use a separate database, `gnosis_dev`. Create it once:
+
+```bash
+PGPASSWORD=pass psql -h localhost -U postgres -c "CREATE DATABASE gnosis_dev TEMPLATE template0"
+GNOSIS_DB_NAME=gnosis_dev PYTHONPATH=src uv run python src/migrate.py up
+PGPASSWORD=pass psql -h localhost -U postgres -d gnosis_dev -v ON_ERROR_STOP=1 -f scripts/seeders.sql
+```
+
+Set `GNOSIS_DB_NAME=gnosis_dev` for every later `migrate.py` command and for the
+server. To start over, run `DROP DATABASE gnosis_dev` and create it again.
 
 ### Backups
 
@@ -85,33 +97,23 @@ been built (`yarn build`), the server also serves the web app at `/`.
 uv run ruff check . && uv run ruff format --check . && uv run basedpyright
 ```
 
-## Running the tests against the test database
+## Running the tests
 
-The tests run in a throwaway Postgres 16 container (`docker-compose.yml`), so
-they don't touch the dev database. It listens on port **2347** (the dev
-database stays on 5432). Requires Docker.
+The tests need PostgreSQL on port 5432, the same server the app uses. They never
+touch the app's database.
 
 ```bash
 PYTHONPATH=src uv run pytest
 ```
 
-pytest starts the container if it isn't running, and leaves it running. To
-stop it and discard its data:
-
-```bash
-docker compose down
-```
-
 ### Notes
 
-- **Fresh every run.** Each run creates its own database from the
-  migrations and `scripts/seeders.sql` and drops it at the end. A
+- **Fresh every run.** Each run creates its own database, named `gnosis_test_…`,
+  from the migrations and `scripts/seeders.sql`, and drops it at the end. A
   schema change needs no extra step, and runs can overlap.
 - **Killed runs.** A run that is killed leaves its database behind. Later runs
   drop such databases once they are a day old.
-- **Git worktrees.** Each uses its own container and port, reserved by
-  `scripts/wt`.
-- **Another port.** Set `GNOSIS_TEST_DB_PORT` and `COMPOSE_PROJECT_NAME`
-  together. `GNOSIS_DB_PORT` is the app's database and has no effect on tests.
-- **CI.** `.github/workflows/server-ci.yml` and `e2e-ci.yml` each define an
-  equivalent Postgres service of their own; keep all three in sync.
+- **Another server.** `GNOSIS_DB_HOST` and `GNOSIS_DB_PORT` apply to the app and
+  the tests.
+- **CI.** `.github/workflows/server-ci.yml` and `e2e-ci.yml` each define the same
+  Postgres service; keep them in sync.

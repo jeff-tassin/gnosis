@@ -12,7 +12,7 @@
 - Port: 5432 (override with `GNOSIS_DB_PORT`)
 - Username: postgres
 - Password: pass
-- Database: gnosis (override with `GNOSIS_DB_NAME`). A worktree's scratch database, recorded in its `.env`, comes before this default. `src/db/settings.py` decides.
+- Database: gnosis (override with `GNOSIS_DB_NAME`)
 - Schema: gnosis
 
 ### Python
@@ -33,14 +33,14 @@ checks and the backup. `--help` lists its commands.
 - A migration may change data too. It never imports the app's models, because
   they change and the migration must not.
 - A merged migration is never edited. Fix it with a new one. While yours is
-  unmerged, edit it freely and run `migrate.py scratch --reset`.
+  unmerged, edit it freely: `undo` it on `gnosis_dev`, edit, and run `up` again.
 - The history is a single line. If another migration merged first, set your
   `down_revision` to it. Tests and `migrate.py` fail on a fork.
 - All pending migrations run in one transaction, so a failed `up` changes
   nothing. Statements that cannot run in a transaction
   (`CREATE INDEX CONCURRENTLY`) do not work.
-- `up` and `undo` on `gnosis` run only from the main checkout, on `main`, with
-  every migration on `origin/main`. They first back it up to `~/.gnosis/backups`
+- `up` and `undo` on `gnosis` run only when `main` is checked out and every
+  migration is on `origin/main`. They first back it up to `~/.gnosis/backups`
   (`src/db/backup.py`).
 - `src/db/migrations.py` is the library behind it. `require_current()` is what
   stops the server from starting on a database that is behind or ahead.
@@ -151,10 +151,10 @@ checks and the backup. `--help` lists its commands.
 
 ## Running
 
-- `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078. In a git worktree the port comes from its port slot (`src/ports.py`; see Ports in `../CLAUDE.md`). `GNOSIS_SERVER_PORT` overrides both.
+- `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078 (override with `GNOSIS_SERVER_PORT`).
 - Serves the built SPA from the sibling `../gnosis-client/dist` directory in production.
 - `PYTHONPATH=src uv run python src/create_user.py <username>` — create a user (there is no sign-up page).
-- `src/e2e_server.py` is the server for the client's browser tests (`gnosis-client/e2e`). Playwright starts it; it creates the run's database and drops it when stopped. `src/e2e_user.py` creates and removes the tests' users in that database.
+- `src/e2e_server.py` is the server for the client's browser tests (`gnosis-client/e2e`). Playwright starts it; it creates the run's database and drops it when stopped. `src/e2e_user.py` creates and removes the tests' users in that database, and refuses any other.
 
 ## Type Checking
 
@@ -164,6 +164,6 @@ checks and the backup. `--help` lists its commands.
 ## Pytest
 - All integration test file names should end with _integration_test.py
 - All integration tests for a module should reside in the same folder as the module they are testing
-- Every run creates its own database in the test container (`docker-compose.yml`, port 2347) from the checkout's migrations and `seeders.sql`, and drops it at the end. It never uses the dev database. `conftest.py` does this through `src/db/throwaway_database.py`, which also starts the container if it is not running and drops databases over a day old that killed runs left behind.
-- `GNOSIS_DB_PORT` has no effect on tests. A git worktree uses its own container, from its port slot. To choose another by hand, set `GNOSIS_TEST_DB_PORT` and `COMPOSE_PROJECT_NAME` together.
+- Every run creates its own database on the app's PostgreSQL server from the checkout's migrations and `seeders.sql`, and drops it at the end. `conftest.py` does this through `src/db/throwaway_database.py`, which also drops databases over a day old that killed runs left behind.
+- That server may hold the user's real notes. Test code creates, changes and drops only databases named `gnosis_test_<time>_<hex>`; `require_test_name()` enforces it. Never weaken that check.
 - Shared test helpers live in `src/routes/test_helpers.py`. Tests create uniquely named data and clean up after themselves.
