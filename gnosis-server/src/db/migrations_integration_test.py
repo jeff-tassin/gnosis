@@ -5,7 +5,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
 from sqlalchemy import text
 
-from db import migrations, settings, throwaway_database
+from db import migrations, settings, testing
 from db.migrations import IrreversibleError, MigrationError
 from models import gnosis_model
 
@@ -24,15 +24,11 @@ def migration(revision: str, down: str, up_sql: str, down_sql: str) -> str:
 @pytest.fixture
 def connection():
     """A connection to an empty database."""
-    name = throwaway_database.new_name()
-    with throwaway_database._connect("postgres") as admin:
-        throwaway_database._execute(admin, "CREATE DATABASE {}", name)
-    try:
-        engine = settings.one_off_engine(name, throwaway_database.test_port())
-        with engine.connect() as connection:
-            yield connection
-    finally:
-        throwaway_database.drop(name)
+    with (
+        testing.scratch_database() as name,
+        settings.one_off_engine(name).connect() as connection,
+    ):
+        yield connection
 
 
 @pytest.fixture

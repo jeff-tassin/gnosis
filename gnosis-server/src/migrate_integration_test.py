@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import text
 
 import migrate
-from db import backup, migrations, settings, throwaway_database
+from db import backup, migrations, settings, testing
 from db.migrations import MigrationError
 
 FOLDER = "gnosis-server/migrations/versions"
@@ -16,12 +16,9 @@ FOLDER = "gnosis-server/migrations/versions"
 @pytest.fixture
 def database(monkeypatch):
     """An empty database that the commands use."""
-    name = throwaway_database.new_name()
-    with throwaway_database._connect("postgres") as admin:
-        throwaway_database._execute(admin, "CREATE DATABASE {}", name)
-    monkeypatch.setenv("GNOSIS_DB_NAME", name)
-    yield name
-    throwaway_database.drop(name)
+    with testing.scratch_database() as name:
+        monkeypatch.setenv("GNOSIS_DB_NAME", name)
+        yield name
 
 
 def applied():
@@ -75,6 +72,7 @@ def test_adopt_refuses_a_database_that_differs(database):
 def real_notes(database, monkeypatch):
     """Treat the test's database as the one to protect. Returns what happened."""
     events = []
+    monkeypatch.delenv("GNOSIS_ISSUE_MACHINE", raising=False)
     monkeypatch.setattr(settings, "DEFAULT_NAME", database)
     monkeypatch.setattr(
         backup, "back_up", lambda version: events.append(("backup", version))
@@ -87,6 +85,15 @@ def test_unmerged_migrations_are_refused(real_notes):
     with pytest.raises(MigrationError, match="it is not merged"):
         migrate.up(unmerged=False)
     assert applied() is None
+
+
+def test_an_issue_machine_has_no_real_notes(real_notes, monkeypatch):
+    monkeypatch.setenv("GNOSIS_ISSUE_MACHINE", "1")
+    migrate.up(unmerged=False)
+    assert applied() == migrations.history()[-1].revision
+    with suppress(migrations.IrreversibleError):
+        migrate.undo(unmerged=False)
+    assert real_notes == []
 
 
 def test_a_backup_is_made_even_with_unmerged(real_notes):

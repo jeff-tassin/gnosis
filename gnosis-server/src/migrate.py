@@ -11,12 +11,15 @@ Run from the server project root:
 
 The `gnosis` database holds real notes. `up`, `undo` and `adopt` change it only
 when main is checked out and every migration is on origin/main. --unmerged skips
-that check. `up` and `undo` back it up first, to ~/.gnosis/backups.
+that check. `up` and `undo` back it up first, to ~/.gnosis/backups. On an issue
+machine, where GNOSIS_ISSUE_MACHINE=1, `gnosis` holds no real notes, and neither
+applies.
 
 GNOSIS_DB_NAME selects another database, such as one to try a migration on.
 """
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -132,8 +135,11 @@ def unmerged_reason(checkout: Path) -> str | None:
 def _protect_real_notes(connection: Connection, unmerged: bool, save: bool) -> None:
     """Before changing `gnosis`: refuse unmerged migrations, then back it up.
 
-    Databases with another name hold nothing to protect.
+    Databases with another name hold nothing to protect, nor does any database on
+    an issue machine.
     """
+    if os.environ.get("GNOSIS_ISSUE_MACHINE") == "1":
+        return
     if settings.database_name() != settings.DEFAULT_NAME:
         return
     reason = None if unmerged else unmerged_reason(_CHECKOUT)

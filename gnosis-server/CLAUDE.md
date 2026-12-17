@@ -41,7 +41,7 @@ checks and the backup. `--help` lists its commands.
   (`CREATE INDEX CONCURRENTLY`) do not work.
 - `up` and `undo` on `gnosis` run only when `main` is checked out and every
   migration is on `origin/main`. They first back it up to `~/.gnosis/backups`
-  (`src/db/backup.py`).
+  (`src/db/backup.py`). Neither applies when `GNOSIS_ISSUE_MACHINE=1`.
 - `src/db/migrations.py` is the library behind it. `require_current()` is what
   stops the server from starting on a database that is behind or ahead.
 
@@ -154,7 +154,7 @@ checks and the backup. `--help` lists its commands.
 - `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078 (override with `GNOSIS_SERVER_PORT`).
 - Serves the built SPA from the sibling `../gnosis-client/dist` directory in production.
 - `PYTHONPATH=src uv run python src/create_user.py <username>` — create a user (there is no sign-up page).
-- `src/e2e_server.py` is the server for the client's browser tests (`gnosis-client/e2e`). Playwright starts it; it creates the run's database and drops it when stopped. `src/e2e_user.py` creates and removes the tests' users in that database, and refuses any other.
+- `src/e2e_server.py` is the server for the client's browser tests (`gnosis-client/e2e`). Playwright starts it; it rebuilds the test server's database first. `src/e2e_user.py` creates and removes the tests' users there, and refuses any other server.
 
 ## Type Checking
 
@@ -164,6 +164,7 @@ checks and the backup. `--help` lists its commands.
 ## Pytest
 - All integration test file names should end with _integration_test.py
 - All integration tests for a module should reside in the same folder as the module they are testing
-- Every run creates its own database on the app's PostgreSQL server from the checkout's migrations and `seeders.sql`, and drops it at the end. `conftest.py` does this through `src/db/throwaway_database.py`, which also drops databases over a day old that killed runs left behind.
-- That server may hold the user's real notes. Test code creates, changes and drops only databases named `gnosis_test_<time>_<hex>`; `require_test_name()` enforces it. Never weaken that check.
+- Tests run on the test server (port 2345, override with `GNOSIS_TEST_DB_PORT`). `conftest.py` rebuilds its `gnosis` database at the start of every run from the checkout's migrations and `seeders.sql`, through `src/db/testing.py`, and leaves it in place at the end. A lock keeps a second run out.
+- The real notes are also in a database named `gnosis`, on another server. Test code creates and drops databases only through `src/db/testing.py`, which refuses a server without the marker database `gnosis_test_server`. Never weaken that check, and never create that database on another server.
+- A test that needs an extra, empty database uses `testing.scratch_database()`.
 - Shared test helpers live in `src/routes/test_helpers.py`. Tests create uniquely named data and clean up after themselves.

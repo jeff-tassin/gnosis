@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from db import backup, settings, throwaway_database
+from db import backup, settings, testing
 from db.migrations import MigrationError
 
 
@@ -69,10 +69,7 @@ def test_a_backup_is_private_and_can_be_restored(backup_dir):
     assert path.stat().st_mode & 0o777 == 0o600
     assert backup_dir.stat().st_mode & 0o777 == 0o700
 
-    name = throwaway_database.new_name()
-    with throwaway_database._connect("postgres") as admin:
-        throwaway_database._execute(admin, "CREATE DATABASE {}", name)
-    try:
+    with testing.scratch_database() as name:
         url = settings.url(name)
         result = subprocess.run(
             [
@@ -84,13 +81,10 @@ def test_a_backup_is_private_and_can_be_restored(backup_dir):
             text=True,
             check=False,
         )
-        with throwaway_database._connect(name) as connection:
-            cursor = connection.cursor()
+        with testing.connect(name) as connection, connection.cursor() as cursor:
             cursor.execute("SELECT username FROM gnosis.users WHERE username = 'jeff'")
             assert cursor.fetchall() == [("jeff",)], result.stderr
-        # Newer pg_restores set a parameter that version 16 does not have. That
-        # error is harmless (README.md says so); there must be no other.
-        errors = [line for line in result.stderr.splitlines() if "ERROR:" in line]
-        assert all("transaction_timeout" in error for error in errors), errors
-    finally:
-        throwaway_database.drop(name)
+    # Newer pg_restores set a parameter that version 16 does not have. That error is
+    # harmless (README.md says so); there must be no other.
+    errors = [line for line in result.stderr.splitlines() if "ERROR:" in line]
+    assert all("transaction_timeout" in error for error in errors), errors

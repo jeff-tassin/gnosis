@@ -48,7 +48,9 @@ The server does not start while migrations are pending, or if the database has
 one that the checkout does not.
 
 The `gnosis` database takes only merged migrations: `up` and `undo` change it
-only when `main` is checked out. `--unmerged` overrides that.
+only when `main` is checked out. `--unmerged` overrides that. On a machine made for one
+issue, `GNOSIS_ISSUE_MACHINE=1` turns off this check and the backup. Never set it
+where `gnosis` holds real notes.
 
 ### Trying a migration
 
@@ -99,8 +101,16 @@ uv run ruff check . && uv run ruff format --check . && uv run basedpyright
 
 ## Running the tests
 
-The tests need PostgreSQL on port 5432, the same server the app uses. They never
-touch the app's database.
+The tests need the **test server**: a PostgreSQL of their own on port 2345, so
+that they never touch the one with the app's database. Create it once:
+
+```bash
+docker run -d --name gnosis-test-db --restart unless-stopped \
+  -e POSTGRES_PASSWORD=pass -e POSTGRES_DB=gnosis_test_server \
+  -p 127.0.0.1:2345:5432 --tmpfs /var/lib/postgresql/data postgres:16
+```
+
+Then:
 
 ```bash
 PYTHONPATH=src uv run pytest
@@ -108,12 +118,17 @@ PYTHONPATH=src uv run pytest
 
 ### Notes
 
-- **Fresh every run.** Each run creates its own database, named `gnosis_test_…`,
-  from the migrations and `scripts/seeders.sql`, and drops it at the end. A
-  schema change needs no extra step, and runs can overlap.
-- **Killed runs.** A run that is killed leaves its database behind. Later runs
-  drop such databases once they are a day old.
-- **Another server.** `GNOSIS_DB_HOST` and `GNOSIS_DB_PORT` apply to the app and
-  the tests.
+- **Fresh every run.** Each run drops the server's `gnosis` database and rebuilds
+  it from the migrations and `scripts/seeders.sql`, so a schema change needs no
+  extra step. It stays after the run, for a look at what a failed test left.
+- **One run at a time.** pytest and `yarn e2e` share that database. A run that
+  starts during another one fails at once.
+- **The marker.** Tests refuse a server that has no database named
+  `gnosis_test_server`. Never create it on a server that holds notes: the tests
+  would then drop `gnosis` there.
+- **Nothing is kept.** The data is in memory, so restarting the container empties
+  it.
+- **Another server.** `GNOSIS_TEST_DB_PORT` changes the tests' port.
+  `GNOSIS_DB_PORT` applies only to the app, and `GNOSIS_DB_HOST` to both.
 - **CI.** `.github/workflows/server-ci.yml` and `e2e-ci.yml` each define the same
   Postgres service; keep them in sync.

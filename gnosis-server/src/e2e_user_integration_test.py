@@ -5,14 +5,11 @@ import sys
 import pytest
 
 import e2e_user
+from db import testing
 
 
-@pytest.mark.parametrize("name", [None, "gnosis", "gnosis_dev"])
-def test_only_a_test_database_is_changed(name, monkeypatch):
-    if name is None:
-        monkeypatch.delenv("GNOSIS_DB_NAME")
-    else:
-        monkeypatch.setenv("GNOSIS_DB_NAME", name)
+def test_only_the_test_server_is_changed(monkeypatch):
+    monkeypatch.setattr(testing, "_MARKER", "gnosis_no_such_marker")
     monkeypatch.setattr(sys, "argv", ["e2e_user.py", "delete", "jeff"])
-    with pytest.raises(ValueError, match="Not a test database name"):
+    with pytest.raises(testing.TestServerError, match="not the test server"):
         e2e_user.main()
