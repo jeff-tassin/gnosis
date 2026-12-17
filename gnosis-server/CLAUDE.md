@@ -129,7 +129,18 @@ checks and the backup. `--help` lists its commands.
   (highest + 1). Values are not consecutive: to move one item, give it a
   position between its new neighbors'.
 - Code that assigns positions first locks the project row
-  (`_lock_end_of_manual_order`), so simultaneous saves do not pick the same ones.
+  (`NoteService.lock_manual_order`), so simultaneous saves and moves do not pick
+  the same ones.
+- `GET /todo-items?project_id=` lists a project's items in manual order
+  (`position`, then `id`), each with its note's title. Another user's project
+  answers 404.
+- `POST /todo-items/{id}/move` with `{"after_id": <id> | null}` places the item
+  directly after another item of its project, or first. The server finds the
+  next neighbor itself and gives the item a position between the two, so a move
+  writes one row. When no float is left between them, the project is renumbered
+  1, 2, 3…, writing only rows whose position changes. It answers the project's
+  new list. Another user's item, as either id, answers 404; an `after_id` in
+  another project, or the item itself, answers 422.
 - Notes saved before the table existed have no rows until their next save.
 
 ## API Layer

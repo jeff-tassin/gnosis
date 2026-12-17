@@ -194,18 +194,23 @@ class NoteService:
         session.flush()
 
     @staticmethod
-    def _lock_end_of_manual_order(session: Session, project_id: int) -> float:
-        """The highest position in the project's manual order, 0 if it has no
-        todo items.
+    def lock_manual_order(session: Session, project_id: int) -> None:
+        """Lock the project's manual order until the transaction ends.
 
-        Locks the project until the transaction ends, so that simultaneous saves
-        of two of its notes do not give their new items the same positions.
+        Every change to todo item positions takes this lock first, so that
+        simultaneous saves and moves do not pick the same positions.
         """
         session.execute(
             select(ProjectModel.id)
             .where(ProjectModel.id == project_id)
             .with_for_update(key_share=True)
         )
+
+    @staticmethod
+    def _lock_end_of_manual_order(session: Session, project_id: int) -> float:
+        """The highest position in the project's manual order, 0 if it has no
+        todo items. Locks the manual order first (lock_manual_order)."""
+        NoteService.lock_manual_order(session, project_id)
         return (
             session.scalar(
                 select(func.max(TodoItemModel.position)).where(
