@@ -24,7 +24,6 @@ def _stop(_signal: int, _frame: FrameType | None) -> None:
 def main() -> None:
     name = os.environ["GNOSIS_DB_NAME"]
     port = int(os.environ["GNOSIS_SERVER_PORT"])
-    throwaway_database.use_test_server()
     # Uvicorn handles SIGTERM while it runs, then raises it again for this
     # handler, so the `finally` below runs either way.
     signal.signal(signal.SIGTERM, _stop)

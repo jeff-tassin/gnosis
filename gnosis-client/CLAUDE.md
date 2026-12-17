@@ -92,17 +92,14 @@ with TanStack ecosystem tools that talks to the FastAPI `gnosis-server`. See
 ### Browser tests (Playwright)
 
 `e2e/` holds tests that drive the client and the server together in Chromium.
-`yarn e2e` builds the client, then Playwright starts `gnosis-server` on port
-7079 and tests the built client that server serves. The server
-(`../gnosis-server/src/e2e_server.py`) creates a database for the run in the
-test container, starting the container if needed, and drops it at the end. No
-Vite dev server is involved, and the app can be running at the same time.
+`yarn e2e` builds the client, then Playwright starts `gnosis-server` on any free
+port and tests the built client that server serves. The server
+(`../gnosis-server/src/e2e_server.py`) creates a database for the run and drops
+it at the end. No Vite dev server is involved, and the app or another run can be
+running at the same time.
 
 Prerequisites:
-- Docker is running.
-- Port 7079 is free (in a git worktree, its port slot's port). Playwright never reuses a server that is already on the
-  port; it fails instead. For a second run beside the first, set
-  `GNOSIS_E2E_SERVER_PORT`.
+- PostgreSQL is running on port 5432.
 - Chromium is installed, once: `yarn playwright install chromium`.
 
 Writing tests:
@@ -115,14 +112,6 @@ Writing tests:
 - Users are created by `../gnosis-server/src/e2e_user.py`, which writes to
   the run's database.
 - `playwright test` alone tests the last build; rebuild after changing `src/`.
-- `E2E_BASE_URL=http://localhost:4003 yarn playwright test` points the tests
-  at an app that is already running (a Vite dev server), and Playwright starts
-  no server. The server behind that app must use the standing `gnosis` database
-  in the test container (`GNOSIS_DB_PORT=2347`), or logins fail: the test users
-  exist only there. Start the container yourself (`docker compose up -d --wait`
-  in `../gnosis-server`) and apply the migrations to that database
-  (`GNOSIS_DB_PORT=2347 GNOSIS_DB_NAME=gnosis PYTHONPATH=src uv run python
-  src/migrate.py up`), again after each schema change.
 - Reports and traces go to `e2e/report/` and `e2e/test-results/` (gitignored).
   `yarn playwright show-report e2e/report` opens the last report.
 - CI runs the suite on pull requests that touch the client or the server
@@ -140,8 +129,7 @@ Writing tests:
 ## Server API Integration
 
 The client connects to the FastAPI `gnosis-server` at `http://localhost:7078`
-(in a git worktree, the port comes from its port slot; see `ports.ts` and
-Ports in `../CLAUDE.md`).
+(override the port with `GNOSIS_SERVER_PORT`).
 The server mounts all routes under an `/api` prefix. Vite proxies `/api/*`
 requests to the server (stripping the `/api` prefix before forwarding).
 

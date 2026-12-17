@@ -76,7 +76,6 @@ def real_notes(database, monkeypatch):
     """Treat the test's database as the one to protect. Returns what happened."""
     events = []
     monkeypatch.setattr(settings, "DEFAULT_NAME", database)
-    monkeypatch.setattr(migrate, "test_port", lambda: 0)
     monkeypatch.setattr(
         backup, "back_up", lambda version: events.append(("backup", version))
     )
@@ -96,7 +95,7 @@ def test_a_backup_is_made_even_with_unmerged(real_notes):
     # Whether the latest migration can be undone does not matter here.
     with suppress(migrations.IrreversibleError):
         migrate.undo(unmerged=True)
-    assert real_notes == [("backup", 16)]
+    assert [event for event, _version in real_notes] == ["backup"]
 
 
 def test_a_failed_backup_stops_the_run(real_notes, monkeypatch):
@@ -156,57 +155,4 @@ def test_an_edited_migration_is_unmerged(checkout):
 
 def test_another_branch_is_unmerged(checkout):
     git(checkout, "checkout", "-b", "feature")
-    assert "not on main" in (migrate.unmerged_reason(checkout) or "")
-
-
-def test_a_worktree_is_unmerged(checkout, tmp_path):
-    git(checkout, "worktree", "add", "-b", "feature", str(tmp_path / "wt"))
-    assert "worktree" in (migrate.unmerged_reason(tmp_path / "wt") or "")
-
-
-@pytest.fixture
-def worktree_env(tmp_path, monkeypatch):
-    """A worktree's .env. The slot is one that scripts/wt never gives out."""
-    env_file = tmp_path / ".env"
-    env_file.write_text("GNOSIS_PORT_SLOT=999\n")
-
-    def read():
-        lines = env_file.read_text().splitlines()
-        return dict(line.split("=", 1) for line in lines)
-
-    monkeypatch.setattr(migrate, "_ENV_FILE", env_file)
-    monkeypatch.setattr(migrate, "read_env", read)
-    yield read
-    migrate._admin("DROP DATABASE IF EXISTS {} WITH (FORCE)", "gnosis_scratch_999")
-
-
-def test_scratch_lifecycle(worktree_env, monkeypatch):
-    name = "gnosis_scratch_999"
-    users = text("SELECT count(*) FROM gnosis.users")
-
-    def count():
-        with settings.one_off_engine(name).connect() as connection:
-            return connection.scalar(users)
-
-    migrate.scratch(reset=False, drop=False)
-    assert worktree_env()["GNOSIS_DB_NAME"] == name
-    assert count() == 1
-
-    with settings.one_off_engine(name).begin() as connection:
-        connection.execute(
-            text("INSERT INTO gnosis.users(username, password) VALUES ('a', 'a')")
-        )
-    migrate.scratch(reset=False, drop=False)
-    assert count() == 2  # Kept.
-    migrate.scratch(reset=True, drop=False)
-    assert count() == 1
-
-    migrate.scratch(reset=False, drop=True)
-    assert worktree_env() == {"GNOSIS_PORT_SLOT": "999"}
-    assert not migrate._exists(name)
-
-
-def test_scratch_needs_a_worktree(monkeypatch):
-    monkeypatch.setattr(migrate, "read_env", dict)
-    with pytest.raises(MigrationError, match="Only a git worktree"):
-        migrate.scratch(reset=False, drop=False)
+    assert "main is not checked out" in (migrate.unmerged_reason(checkout) or "")

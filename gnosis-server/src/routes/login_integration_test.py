@@ -1,7 +1,6 @@
 """Integration tests for login, logout, and the session cookie.
 
-Runs against the test Postgres database (docker-compose.yml, port 2347)
-through the FastAPI app.
+Runs against the test run's own database through the FastAPI app.
 
 Run from the server project root:
     PYTHONPATH=src uv run pytest src/routes/login_integration_test.py

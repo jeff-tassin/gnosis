@@ -1,8 +1,7 @@
 """Integration tests for the notes routes: CRUD, title uniqueness, projects,
 view tracking, save versions, and per-user isolation.
 
-Runs against the test Postgres database (docker-compose.yml, port 2347)
-through the FastAPI app.
+Runs against the test run's own database through the FastAPI app.
 
 Run from the server project root:
     PYTHONPATH=src uv run pytest src/routes/notes_integration_test.py

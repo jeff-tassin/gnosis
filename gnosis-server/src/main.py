@@ -1,4 +1,5 @@
 import logging
+import os
 import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -11,7 +12,6 @@ from fastapi.staticfiles import StaticFiles
 from auth.auth_utils import SESSION_COOKIE
 from auth.AuthenticationError import AuthenticationError
 from db.connection_manager import ConnectionManager
-from ports import NoPortSlotError, get_port
 
 try:
     ConnectionManager.initialize()
@@ -97,10 +97,6 @@ async def serve_spa(full_path: str):
 
 
 if __name__ == "__main__":
-    # The client's dev proxy finds the port the same way
-    # (gnosis-client/vite.config.ts).
-    try:
-        port = get_port("GNOSIS_SERVER_PORT", 7078)
-    except NoPortSlotError as error:
-        sys.exit(str(error))
+    # The client's dev proxy reads the same variable (gnosis-client/vite.config.ts).
+    port = int(os.environ.get("GNOSIS_SERVER_PORT") or 7078)
     uvicorn.run(app, host="0.0.0.0", port=port)

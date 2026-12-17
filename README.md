@@ -25,7 +25,7 @@ It is also my personal test bed for software factories and agentic engineering.
 | [`gnosis-client/`](gnosis-client/) | Web client: React, TypeScript, Vite, Tailwind CSS |
 | [`gnosis-server/`](gnosis-server/) | REST server: Python, FastAPI, SQLAlchemy, PostgreSQL |
 | [`docs/`](docs/) | Specs of planned features and architecture decisions |
-| [`scripts/`](scripts/) | Development tools, such as `wt` for git worktrees |
+| [`scripts/`](scripts/) | Development tools, such as `spec-status` for the progress of a spec |
 
 ## Running it
 
