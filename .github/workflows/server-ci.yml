@@ -44,15 +44,16 @@ jobs:
   test:
     runs-on: ubuntu-latest
     services:
-      # pytest creates its own database in this server and loads the schema
-      # into it (gnosis-server/src/db/throwaway_database.py). Keep in sync with
+      # The test server (gnosis-server/src/db/testing.py). Tests refuse a server
+      # without the gnosis_test_server database. Keep in sync with
       # e2e-ci.yml.
       postgres:
         image: postgres:16
         env:
           POSTGRES_PASSWORD: pass
+          POSTGRES_DB: gnosis_test_server
         ports:
-          - 5432:5432
+          - 2345:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s

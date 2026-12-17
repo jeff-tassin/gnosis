@@ -1,31 +1,34 @@
-import os
+from contextlib import AbstractContextManager
 
 import psycopg2
 import pytest
 
-from db import throwaway_database
+from db import testing
 
-# Every run gets its own database, never the one the app uses (see
-# src/db/throwaway_database.py). It is created before collection,
-# because ConnectionManager connects when the test modules import the server.
+# Tests run on the test server, never the one the app uses (src/db/testing.py).
+# Its database is rebuilt before collection, because ConnectionManager connects
+# when the test modules import the server.
 
-_database = pytest.StashKey[str]()
+_run = pytest.StashKey[AbstractContextManager[None]]()
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
-    name = throwaway_database.new_name()
+    testing.use_test_server()
+    run = testing.test_run()
     try:
-        throwaway_database.create(name)
+        run.__enter__()
+    except testing.TestServerError as error:
+        pytest.exit(str(error), returncode=pytest.ExitCode.USAGE_ERROR)
     except psycopg2.OperationalError as error:
         pytest.exit(
-            f"Could not create the test database. Is PostgreSQL running?\n{error}",
+            "Could not reach the test server. Is it running? gnosis-server/README.md"
+            f" says how to start it.\n{error}",
             returncode=pytest.ExitCode.USAGE_ERROR,
         )
-    os.environ["GNOSIS_DB_NAME"] = name
-    session.config.stash[_database] = name
+    session.config.stash[_run] = run
 
 
 def pytest_sessionfinish(session: pytest.Session) -> None:
-    name = session.config.stash.get(_database, None)
-    if name is not None:
-        throwaway_database.drop(name)
+    run = session.config.stash.get(_run, None)
+    if run is not None:
+        run.__exit__(None, None, None)

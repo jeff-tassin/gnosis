@@ -5,8 +5,8 @@ Run from the server project root:
     PYTHONPATH=src uv run python src/e2e_user.py delete <username>
 
 `create` makes the user the way create_user.py does, with the starter project.
-`delete` removes the user and everything they own. GNOSIS_DB_NAME must name a
-test run's database; any other is refused, because it may hold real notes.
+`delete` removes the user and everything they own. Both always use the test
+server (db/testing.py), whatever database the app is set to use.
 """
 
 import argparse
@@ -15,7 +15,7 @@ import sys
 from sqlalchemy import func, select
 
 from create_user import add_user
-from db import settings, throwaway_database
+from db import testing
 from db.connection_manager import ConnectionManager, get_gnosis_session
 from models.gnosis_model import UserModel
 from routes.test_helpers import delete_user
@@ -33,7 +33,8 @@ def main() -> int:
     delete.add_argument("username")
     args = parser.parse_args()
 
-    throwaway_database.require_test_name(settings.database_name())
+    testing.use_test_server()
+    testing.require_test_server()
     ConnectionManager.initialize()
     with get_gnosis_session() as session:
         user_id = session.scalar(

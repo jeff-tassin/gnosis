@@ -1,30 +1,24 @@
-import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer, type AddressInfo } from 'node:net'
 import { fileURLToPath } from 'node:url'
 
 // How the browser tests reach gnosis-server: the directory its commands run
-// in and the environment that points them at the run's port and database.
+// in and the environment they need. They choose the test database themselves
+// (gnosis-server/src/db/testing.py).
 
 export const serverDir = fileURLToPath(
   new URL('../../gnosis-server', import.meta.url),
 )
 
-// The port and the database name are chosen once, in Playwright's main process.
-// Its workers load this file too, and inherit both through the environment.
-
-// Any free port, so the tests can run while the app or another run is running.
+// Any free port, so the tests can run while the app is running. It is chosen
+// once, in Playwright's main process. Its workers load this file too, and inherit
+// the port through the environment.
 process.env.GNOSIS_E2E_RUN_PORT ??= String(await freePort())
 export const serverPort = Number(process.env.GNOSIS_E2E_RUN_PORT)
-
-// Every run has its own database, which e2e_server.py creates and drops. The
-// name's format must match gnosis-server/src/db/throwaway_database.py.
-process.env.GNOSIS_E2E_RUN_DB ??= `gnosis_test_${Math.floor(Date.now() / 1000)}_${randomBytes(4).toString('hex')}`
 
 export const serverEnv = {
   PYTHONPATH: 'src',
   GNOSIS_SERVER_PORT: String(serverPort),
-  GNOSIS_DB_NAME: process.env.GNOSIS_E2E_RUN_DB,
 }
 
 async function freePort(): Promise<number> {

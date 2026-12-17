@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Status
 
-Gnosis is a personal knowledge manager modeled on [Obsidian](https://obsidian.md): markdown notes that link to each other with `[[wikilinks]]`, organized into projects, tagged with `#tags`, stored in PostgreSQL. It lives in two sibling projects — `gnosis-client/` and `gnosis-server/` (each with its own `CLAUDE.md`). The architecture, tech stack, and conventions are copied from the BJJ app at `/Users/jefftassin/dev/bjj-app`. Ports: client dev server 4003, server 7078, PostgreSQL 5432 (see Ports).
+Gnosis is a personal knowledge manager modeled on [Obsidian](https://obsidian.md): markdown notes that link to each other with `[[wikilinks]]`, organized into projects, tagged with `#tags`, stored in PostgreSQL. It lives in two sibling projects — `gnosis-client/` and `gnosis-server/` (each with its own `CLAUDE.md`). The architecture, tech stack, and conventions are copied from the BJJ app at `/Users/jefftassin/dev/bjj-app`. Ports: client dev server 4003, server 7078, PostgreSQL 5432, test PostgreSQL 2345 (see Ports).
 
 ## Product Rules
 
@@ -33,15 +33,15 @@ Client (from `gnosis-client/`):
 - `yarn dev` — Vite dev server with HMR on port 4003
 - `yarn build` — `vite build && tsc` (type-check is the lint gate; no separate linter)
 - `yarn test` / `yarn test path/to/file` — Vitest
-- `yarn e2e` — Playwright browser tests (Chromium). Builds the client, starts a server for the run on any free port, and tests the built client it serves. It can run while the app is running. Prerequisites: PostgreSQL is running, and Chromium is installed once with `yarn playwright install chromium`.
+- `yarn e2e` — Playwright browser tests (Chromium). Builds the client, starts a server for the run on any free port, and tests the built client it serves. It can run while the app is running. Prerequisites: the test server is running, and Chromium is installed once with `yarn playwright install chromium`.
 
 Server (from `gnosis-server/`; `PYTHONPATH=src` is required):
 - `PYTHONPATH=src uv run python src/main.py` — run FastAPI/Uvicorn on port 7078
-- `PYTHONPATH=src uv run pytest` — integration tests. PostgreSQL must be running.
+- `PYTHONPATH=src uv run pytest` — integration tests. The test server must be running.
 - `PYTHONPATH=src uv run python src/migrate.py <command>` — database migrations: `new <name>`, `up`, `undo`, `status` (see Database)
 - `uv run ruff check . && uv run ruff format --check . && uv run basedpyright` — static checks
 
-Every run of pytest or `yarn e2e` creates its own database, named `gnosis_test_…`, from this checkout's migrations, and drops it at the end. It is on the same PostgreSQL server as the app's database, which tests never use.
+Tests use the **test server**, a separate PostgreSQL on port 2345, never the app's server. `gnosis-server/README.md` says how to create it. Every run of pytest or `yarn e2e` rebuilds its `gnosis` database from this checkout's migrations and leaves it in place at the end. Run one suite at a time: a second one fails at once while another is running.
 
 ## Ports
 
@@ -49,7 +49,8 @@ Every run of pytest or `yarn e2e` creates its own database, named `gnosis_test_�
 |---|---|---|
 | 4003 | The Vite dev server. It exits if the port is taken instead of picking another. | `GNOSIS_CLIENT_PORT` |
 | 7078 | The server, and the target of the client's dev proxy. Set the override for both. | `GNOSIS_SERVER_PORT` |
-| 5432 | PostgreSQL, for the app and the tests. | `GNOSIS_DB_PORT` |
+| 5432 | PostgreSQL, for the app. | `GNOSIS_DB_PORT` |
+| 2345 | The test server: PostgreSQL for the tests. | `GNOSIS_TEST_DB_PORT` |
 
 ## Database
 
@@ -60,7 +61,7 @@ Tables: `gnosis.users`, `gnosis.sessions`, `gnosis.projects`, `gnosis.notes`, `g
 Conventions:
 - The schema is defined by Alembic migrations in `gnosis-server/migrations/versions/`, written in plain SQL and run only through `src/migrate.py`. There is no full schema file. Seed data is separate, in `scripts/seeders.sql`. Reasons: `docs/adr/0001-database-migrations.md`.
 - **To change the schema:** run `migrate.py new <name>`, write the SQL for both directions, and apply it with `migrate.py up` to a separate database, `gnosis_dev`, never to `gnosis`. Set `GNOSIS_DB_NAME=gnosis_dev` for `migrate.py` and the server; `gnosis-server/README.md` says how to create it. A model change comes with a matching migration. More in `gnosis-server/CLAUDE.md`.
-- **The `gnosis` database holds the user's real notes.** It takes only merged migrations: after the PR merges, the user runs `migrate.py up` on `main`. It is backed up first. Pass `--unmerged` only when the user says to.
+- **The `gnosis` database holds the user's real notes.** It takes only merged migrations: after the PR merges, the user runs `migrate.py up` on `main`. It is backed up first. Pass `--unmerged` only when the user says to. `GNOSIS_ISSUE_MACHINE=1` turns both protections off. It is only for a machine made for one issue, which has no real notes; never set it on the Mac.
 - The server starts only if its database has exactly the checkout's migrations.
 - Every table: `created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL`, nullable `updated_at TIMESTAMPTZ` maintained by a per-table `BEFORE UPDATE` trigger calling `gnosis.update_updated_at()`. SQLAlchemy `created_at` uses `server_default=func.now()`.
 - Case-insensitive uniqueness (usernames, project names, note titles, tags) is enforced by functional unique indexes on `LOWER(...)`; routes map the violation to a 409 by index name.
@@ -90,8 +91,7 @@ Conventions:
 - The tag syntax is implemented twice: `NoteService._TAG_PATTERN` (server, decides what is stored) and `TOKEN_RE` in `remarkGnosisLinks.ts` (client, decides what is rendered as a tag).
 - The text of the stale-save 409, which is how the client tells it from the duplicate-title 409: `STALE_VERSION_DETAIL` in `gnosis-server/src/routes/notes.py` and in `gnosis-client/src/hooks/useNotes.ts`.
 - The server's default port, 7078: `gnosis-server/src/main.py` and the dev proxy in `gnosis-client/vite.config.ts`.
-- The name format of a test run's database: `_NAME_PATTERN` in `gnosis-server/src/db/throwaway_database.py` and `GNOSIS_E2E_RUN_DB` in `gnosis-client/e2e/server.ts`.
-- CI's Postgres is defined twice: the `postgres` service in `.github/workflows/server-ci.yml` and in `.github/workflows/e2e-ci.yml`.
+- The test server (Postgres version, port 2345, marker database `gnosis_test_server`): `gnosis-server/src/db/testing.py`, the `docker run` command in `gnosis-server/README.md`, and the `postgres` service in `.github/workflows/server-ci.yml` and in `.github/workflows/e2e-ci.yml`.
 
 ## Docs vs. Specs
 

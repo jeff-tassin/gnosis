@@ -2,9 +2,9 @@ import { defineConfig, devices } from '@playwright/test'
 
 import { serverDir, serverEnv, serverPort } from './e2e/server'
 
-// Browser tests of the built client served by gnosis-server, on a database made
-// for this run (../gnosis-server/src/e2e_server.py). Run them with `yarn e2e`,
-// which builds the client first.
+// Browser tests of the built client served by gnosis-server, on the test
+// database (../gnosis-server/src/e2e_server.py). Run them with `yarn e2e`, which
+// builds the client first.
 
 export default defineConfig({
   testDir: './e2e',
@@ -27,12 +27,8 @@ export default defineConfig({
     env: serverEnv,
     // 401 without a session, which Playwright counts as "up".
     url: `http://localhost:${serverPort}/api/me`,
-    // Never reuse a server that is already on the port: it has another
-    // database.
+    // Never reuse a server that is already on the port: it may be the app's.
     reuseExistingServer: false,
-    // SIGTERM rather than the default SIGKILL, so the server can drop its
-    // database.
-    gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
     stdout: 'ignore',
     stderr: 'pipe',
   },

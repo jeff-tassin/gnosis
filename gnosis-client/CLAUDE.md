@@ -94,12 +94,12 @@ with TanStack ecosystem tools that talks to the FastAPI `gnosis-server`. See
 `e2e/` holds tests that drive the client and the server together in Chromium.
 `yarn e2e` builds the client, then Playwright starts `gnosis-server` on any free
 port and tests the built client that server serves. The server
-(`../gnosis-server/src/e2e_server.py`) creates a database for the run and drops
-it at the end. No Vite dev server is involved, and the app or another run can be
-running at the same time.
+(`../gnosis-server/src/e2e_server.py`) rebuilds the test server's
+database first. No Vite dev server is involved, and the app can be running at the
+same time, but another test run cannot.
 
 Prerequisites:
-- PostgreSQL is running on port 5432.
+- The test server is running on port 2345 (`../gnosis-server/README.md`).
 - Chromium is installed, once: `yarn playwright install chromium`.
 
 Writing tests:
@@ -110,7 +110,7 @@ Writing tests:
   depend on seed data or on each other.
 - The `loggedInPage` fixture is a page already logged in as that user.
 - Users are created by `../gnosis-server/src/e2e_user.py`, which writes to
-  the run's database.
+  the test database.
 - `playwright test` alone tests the last build; rebuild after changing `src/`.
 - Reports and traces go to `e2e/report/` and `e2e/test-results/` (gitignored).
   `yarn playwright show-report e2e/report` opens the last report.
